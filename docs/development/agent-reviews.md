@@ -26,7 +26,7 @@ passing tests. Read failures expose only the endpoint and sanitized status, with
 or credentials.
 
 The collector reads the latest completed, head-matched CI attempt's `acceptance-evidence-RUN-ATTEMPT`
-artifact against the [head manifest](../../Tests/BrowsingHarness/Scenarios/manifest.json). Coverage
+artifact against the [head manifest](../../Rune/acceptance.json). Coverage
 requires passing nested outcomes, matching identities/digests, clean unchanged source, and the
 complete scenario set. Checkout and PR-head revisions remain separate because CI may test a merge
 revision. Old, expired, malformed, dirty, or mismatched evidence cannot establish coverage. Artifact
@@ -82,7 +82,7 @@ npm ci --ignore-scripts --prefix Scripts/agent-review-tests
 npm test --prefix Scripts/agent-review-tests
 ```
 
-Local and CI Source policies run this suite through [script-test discovery](../../Scripts/script_tests.py).
+The CI Source policies job runs the same commands.
 The tests own event, publication, history, cleanup, and evidence cases.
 
 ## Adding a reviewer

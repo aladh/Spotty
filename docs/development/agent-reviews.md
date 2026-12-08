@@ -68,8 +68,10 @@ The [shared workflow](../../.github/workflows/agent-review.yml) owns exact safeg
 PR-triggered runs use configuration from the PR merge revision. Agents retain shell, edit, and web
 tools; untrusted-input instructions do not enforce isolation. Author replies are untrusted too.
 This is an accepted risk for this personal repository. A summarizer without the App token writes
-workflow logs; raw traces remain temporary and are not uploaded. The contributor-free provider may
-use submitted public source for Meta training.
+workflow logs; raw traces remain temporary and are not uploaded. Reviewers and the summarizer send
+public repository and review content to OpenCode Console's `deepseek-v4.1-flash-free` endpoint
+([provider privacy terms](https://opencode.ai/docs/console/models/#privacy), currently zero
+retention and no training); keep private material and credentials out of review inputs.
 
 ## Verifying workflow changes
 

@@ -56,14 +56,21 @@ struct DesktopRequest: Decodable {
     }
 }
 
+/// One event per publication. Its key identifies the payload before Rust
+/// starts reading even a large playlist, independent of object key order.
 struct DesktopEnvelope<Payload: Encodable & Sendable>: Encodable, Sendable {
     let account: UInt64
-    let type: String
-    let data: Payload
+    let event: [String: Payload]
+
+    init(account: UInt64, type: String, data: Payload) {
+        self.account = account
+        event = [type: data]
+    }
 
     func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
+        encoder.outputFormatting = .withoutEscapingSlashes
         return try encoder.encode(self)
     }
 }

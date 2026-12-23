@@ -19,9 +19,10 @@ struct DesktopBrowsingChecks {
             return DesktopOutput(
                 publish: { bytes in
                     guard let packet = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-                        let data = packet["data"] as? [String: Any]
+                        let event = packet["event"] as? [String: [String: Any]], event.count == 1,
+                        let (stream, data) = event.first
                     else { return false }
-                    if packet["type"] as? String == "player", let token = data["token"] as? UInt64 {
+                    if stream == "player", let token = data["token"] as? UInt64 {
                         self.playerToken.withLock { $0 = token }
                     }
                     if data["catalog"] as? Bool == true { counters.record("ready") }

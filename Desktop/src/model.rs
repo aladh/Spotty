@@ -174,12 +174,13 @@ pub struct Panel {
 #[derive(Debug, Deserialize)]
 pub struct Message {
     pub account: u64,
-    #[serde(flatten)]
     pub event: Event,
 }
 
+// External tagging lets Serde decode the payload directly into its model.
+// Flattening the event buffers the entire playlist before parsing the rows.
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type", content = "data", rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub enum Event {
     Session(Session),
     Library(Library),

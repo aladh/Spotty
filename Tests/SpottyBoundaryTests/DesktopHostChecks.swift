@@ -23,7 +23,8 @@ struct DesktopHostChecks {
         DesktopOutput(
             publish: { data in
                 guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                    let stream = root["type"] as? String, let state = root["data"] as? [String: Any]
+                    let event = root["event"] as? [String: [String: Any]], event.count == 1,
+                    let (stream, state) = event.first
                 else { return false }
                 counters.record(stream)
                 if let phase = state["phase"] as? String { counters.record(phase) }

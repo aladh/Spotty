@@ -136,3 +136,24 @@ fn swift_and_rust_exchange_commands_and_publications() {
     assert_eq!(album.tracks[0].uri, row.uri);
     assert_eq!((*request, uri.as_str()), (5, "spotify:album:3"));
 }
+
+#[test]
+fn each_publication_has_one_typed_event_and_an_account() {
+    let packet: Message = serde_json::from_str(
+        r#"{"event":{"clock":{"token":4,"position":7.5,"duration":100}},"account":9}"#,
+    )
+    .unwrap();
+    assert_eq!(packet.account, 9);
+    assert!(
+        matches!(packet.event, Event::Clock(clock) if clock.token == 4 && clock.position == 7.5)
+    );
+    for input in [
+        r#"{"event":{"clock":{"token":4,"position":7.5,"duration":100}}}"#,
+        r#"{"account":9,"event":{}}"#,
+        r#"{"account":9,"event":{"unknown":{}}}"#,
+        r#"{"account":9,"event":{"catalog":{},"album":{}}}"#,
+        r#"{"account":9,"event":{"catalog":{"tracks":false}}}"#,
+    ] {
+        assert!(serde_json::from_str::<Message>(input).is_err(), "{input}");
+    }
+}

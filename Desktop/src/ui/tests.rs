@@ -89,6 +89,39 @@ fn text_input_and_two_stage_escape_are_scoped() {
 }
 
 #[test]
+fn search_icons_and_padding_route_to_their_text_editor() {
+    let mut rt = window();
+    let click = |rt: &mut Runtime<State>, x, y| {
+        rt.pointer_move(x, y);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(0.025);
+        assert!(rt.take_titlebar_action().is_none());
+    };
+    let (x, y) = rt.find("search-box").unwrap();
+    click(&mut rt, x - 206., y);
+    assert!(rt.state.search.focused);
+    type_key(&mut rt, Key::Text("coast".into()));
+    assert_eq!(rt.state.window.search, "coast");
+    press(&mut rt, "clear-search");
+    assert!(rt.state.search.focused && rt.state.window.search.is_empty());
+    press(&mut rt, "home");
+    click(&mut rt, x, y - 17.);
+    assert!(rt.state.search.focused);
+
+    press(&mut rt, &row_key("lib", "spotify:playlist:0"));
+    press(&mut rt, "show-filter");
+    type_key(&mut rt, Key::Text("night".into()));
+    press(&mut rt, "track-0");
+    assert!(!rt.state.filter.focused);
+    let (x, y) = rt.find("playlist-search").unwrap();
+    click(&mut rt, x - 106., y);
+    assert!(rt.state.filter.focused);
+    press(&mut rt, "clear-filter");
+    assert!(rt.state.filter.focused && rt.state.window.page.filter.is_empty());
+}
+
+#[test]
 fn seek_commits_on_release_and_rejects_a_replaced_track() {
     let mut rt = window();
     let (x, y) = rt.find("progress").unwrap();

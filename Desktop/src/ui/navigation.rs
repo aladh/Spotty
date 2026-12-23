@@ -64,6 +64,8 @@ pub fn toolbar(s: &State, width: f32) -> El {
     let field_width = (width * 0.4).clamp(300., 464.);
     let mut search = row()
         .key("search-box")
+        // Rune redirects presses on the icon and padding to the inner editor.
+        .role("textbox")
         .no_window_drag()
         .center_y()
         .gap(12.)

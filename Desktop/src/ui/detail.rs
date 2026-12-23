@@ -124,6 +124,7 @@ fn filter(s: &State, width: f32) -> El {
     }
     let mut field = row()
         .key("playlist-search")
+        .role("textbox")
         .size((width - 182.).clamp(148., 244.), 34.)
         .center_y()
         .px(8.)

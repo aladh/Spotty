@@ -40,9 +40,22 @@ jobs:
         env:
           SPOTTY_SIGNING_IDENTITY: "-"
         run: |
-          ./Scripts/package-app.sh --release
+          ./Scripts/archive-app.sh
           ./Scripts/validate-app.sh --local
           du -sk Spotty.app Spotty.app/Contents/Frameworks/libspotty_desktop.dylib
+          python3 - <<'PYTHON'
+          import json, stat, zipfile
+          from pathlib import Path
+
+          archive, = Path("dist").glob("Spotty-*.zip")
+          with zipfile.ZipFile(archive) as bundle:
+              files = {e.filename: e.file_size for e in bundle.infolist()
+                       if e.filename.startswith("Spotty.app/") and stat.S_ISREG(e.external_attr >> 16)}
+          sizes = dict(archive_bytes=archive.stat().st_size, regular_file_bytes=sum(files.values()),
+                       executable_bytes=files["Spotty.app/Contents/MacOS/Spotty"], file_count=len(files),
+                       renderer_bytes=files["Spotty.app/Contents/Frameworks/libspotty_desktop.dylib"])
+          print("SPOTTY_SIZE", json.dumps(sizes, sort_keys=True))
+          PYTHON
       - name: Compare synthetic Home scenes when WindowServer is available
         env:
           SPOTTY_PREBUILT_DESKTOP: "1"

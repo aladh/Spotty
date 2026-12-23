@@ -254,8 +254,12 @@ impl State {
                     self.timeline.snap = true;
                     self.timeline.correction = 0.;
                 }
-                if changed {
+                // A pending command can disable dragging without replacing the
+                // track. The disabled slider will no longer receive Up.
+                if changed || !player.can_seek {
                     self.timeline.seek = None;
+                }
+                if changed {
                     self.timeline.sample = Clock::default();
                     self.removable = false;
                 }
@@ -376,6 +380,9 @@ impl State {
             return;
         }
         self.request += 1;
+        // Requests are part of the input stamp. Retire the preview too, so
+        // a new page cannot leave interpolation suspended until pointer-up.
+        self.timeline.seek = None;
         let uri = self.window.page.uri.clone();
         let item = self
             .items

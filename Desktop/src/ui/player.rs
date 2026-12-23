@@ -66,7 +66,8 @@ fn progress(s: &State, width: f32) -> El {
             .on_hover_change(|s: &mut State, on, _| s.timeline.hover = on)
             .on_focus_change(|s: &mut State, on, _| s.timeline.focused = on)
             .on_drag(move |s: &mut State, drag, _| {
-                if !s.admit(stamp, s.player.can_seek) || drag.w <= 0. {
+                // Escape and focus loss deliver a cancelled Up, not a seek.
+                if drag.cancelled() || !s.admit(stamp, s.player.can_seek) || drag.w <= 0. {
                     s.timeline.seek = None;
                     return;
                 }

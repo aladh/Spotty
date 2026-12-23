@@ -148,10 +148,11 @@ pub fn separator(leading: bool) -> El {
             if d.phase == Phase::Down {
                 d.data = if leading { s.sidebar } else { s.inspector };
             }
+            let delta = if d.cancelled() { 0. } else { d.dx };
             if leading {
-                s.sidebar = (d.data + d.dx).clamp(180., 260.);
+                s.sidebar = (d.data + delta).clamp(180., 260.);
             } else {
-                s.inspector = (d.data - d.dx).clamp(260., 360.);
+                s.inspector = (d.data - delta).clamp(260., 360.);
             }
         })
 }

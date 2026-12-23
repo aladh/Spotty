@@ -110,6 +110,56 @@ fn seek_commits_on_release_and_rejects_a_replaced_track() {
 }
 
 #[test]
+fn cancelling_a_drag_discards_the_preview() {
+    let mut rt = window();
+    let (x, y) = rt.find("progress").unwrap();
+    rt.pointer_down(x, y);
+    rt.frame(0.02);
+    assert!(rt.state.timeline.seek.is_some());
+    rt.cancel_pointer();
+    rt.frame(0.02);
+    assert!(rt.state.timeline.seek.is_none());
+    assert_eq!(rt.state.position(), 0.);
+
+    let sidebar = rt.state.sidebar;
+    let (x, y) = rt.find("library-divider").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 25., y);
+    rt.frame(0.02);
+    assert!(rt.state.sidebar > sidebar);
+    rt.cancel_pointer();
+    rt.frame(0.02);
+    assert_eq!(rt.state.sidebar, sidebar);
+}
+
+#[test]
+fn revoking_seek_permission_discards_a_drag_on_the_same_track() {
+    use crate::model::{Event, Message, Player};
+    let mut rt = window();
+    let (x, y) = rt.find("progress").unwrap();
+    rt.pointer_down(x, y);
+    rt.frame(0.02);
+    assert!(rt.state.timeline.seek.is_some());
+    rt.update(|s, _| {
+        let player = Player {
+            token: s.player.token,
+            can_seek: false,
+            pending: true,
+            ..Default::default()
+        };
+        s.receive(Message {
+            account: s.account,
+            event: Event::Player(Box::new(player)),
+        });
+    });
+    assert!(rt.state.timeline.seek.is_none());
+    assert_eq!(rt.state.position(), 0.);
+    rt.pointer_up(x, y);
+    rt.frame(0.02);
+    assert_eq!(rt.state.position(), 0.);
+}
+
+#[test]
 fn compact_header_uses_the_same_play_target() {
     let mut rt = window();
     press(&mut rt, &row_key("lib", "spotify:playlist:0"));

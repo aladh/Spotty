@@ -181,6 +181,9 @@ impl State {
         replacement.sidebar = self.sidebar;
         replacement.inspector = self.inspector;
         replacement.prepared = self.prepared;
+        // The native menu outlives the account. Compare the next set of
+        // enabled items against the installed menu, even when all turn off.
+        replacement.menu = self.menu;
         // Only a launch URL may precede the first account publication.
         // Recovery and sign-out can both make the catalog unavailable.
         if self.account == 0 {

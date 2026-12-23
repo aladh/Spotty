@@ -172,4 +172,16 @@ mod tests {
     fn native_menu_shortcuts_parse_before_launch() {
         assert!(Menu::default().items().len() >= 12);
     }
+
+    #[cfg(feature = "demo")]
+    #[test]
+    fn sign_out_replaces_the_live_menu_even_without_an_updater() {
+        let mut s = crate::demo::fixture();
+        s.menu = Menu::read(&s);
+        assert!(s.menu.sign_out && s.menu.can_browse && s.menu.play);
+        s.command(Command::Logout);
+        let next = Menu::read(&s);
+        assert!(!next.can_browse && !next.play && !next.sign_out);
+        assert!(s.menu != next, "poll must replace the installed menu");
+    }
 }

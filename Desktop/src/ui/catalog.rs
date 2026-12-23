@@ -1,7 +1,7 @@
 use super::{
     browse, detail,
     style::*,
-    table::{Kind, Table},
+    table::{HEADER_HEIGHT, Kind, Table},
 };
 use crate::state::State;
 use rune::{Color, El, ScrollSpec, col, row};
@@ -66,12 +66,27 @@ pub fn content(s: &State, w: f32, h: f32, focused: bool) -> El {
     } else {
         browse::library(s, w, focused)
     };
+    // The pinned controls are a sibling of the scroll viewport. Reserve their
+    // height for keyboard and accessibility reveals, including a jump that
+    // crosses the collapse threshold before the next view is built.
+    let pinned = s
+        .catalog
+        .item
+        .as_ref()
+        .filter(|_| playlist || album || artist);
+    let columns = !artist && !s.order.is_empty();
+    let margin = if pinned.is_some() {
+        detail::COMPACT_BAR + if columns { HEADER_HEIGHT } else { 0. }
+    } else {
+        0.
+    };
     let viewport = col()
         .key("catalog")
         .role("main")
         .label("Catalog")
         .size(w, h)
         .scroll(ScrollSpec::default())
+        .scroll_margin(margin)
         .on_scroll_offset_state(move |s: &mut State, p, tx| {
             if s.request != id || s.restore_scroll {
                 tx.live_only();
@@ -90,11 +105,10 @@ pub fn content(s: &State, w: f32, h: f32, focused: bool) -> El {
         .clip_rounded(8.)
         .fill(Color::srgb(0x121212))
         .child(viewport);
-    if (playlist || album || artist)
-        && s.interaction.scroll >= threshold
-        && let Some(item) = &s.catalog.item
+    if s.interaction.scroll >= threshold
+        && let Some(item) = pinned
     {
-        let header = (!artist && !s.order.is_empty()).then(|| {
+        let header = columns.then(|| {
             Table::new(
                 s,
                 if playlist {

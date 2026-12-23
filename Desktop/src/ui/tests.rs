@@ -297,6 +297,35 @@ fn end_home_and_range_selection_cross_virtual_pages() {
 }
 
 #[test]
+fn moving_up_across_virtual_pages_keeps_the_entire_row_below_the_pinned_header() {
+    fn check_row(rt: &mut Runtime<State>, index: usize) {
+        let (_, y) = rt.find(&format!("track-{index}")).unwrap();
+        let top = TOOLBAR + detail::COMPACT_BAR + table::HEADER_HEIGHT;
+        let bottom = 780. - player::SHELF - player::BANNER;
+        assert!(
+            y - 28. >= top - 0.5 && y + 28. <= bottom + 0.5,
+            "row {index} center {y}"
+        );
+    }
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    type_key(&mut rt, Key::End);
+    settle(&mut rt);
+    check_row(&mut rt, 999);
+    for _ in 0..12 {
+        type_key(&mut rt, Key::Up);
+        settle(&mut rt);
+    }
+    assert_eq!(rt.state.selected(), ["row-987"]);
+    assert!(rt.find("compact-play").is_some());
+    check_row(&mut rt, 987);
+    type_key(&mut rt, Key::Home);
+    settle(&mut rt);
+    check_row(&mut rt, 0);
+}
+
+#[test]
 fn player_artwork_and_artist_links_only_navigate() {
     let mut rt = window();
     press(&mut rt, "now-artwork");

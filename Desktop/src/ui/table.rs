@@ -34,6 +34,7 @@ pub struct Table {
 }
 
 const DEFAULT_EDGES: [u32; 2] = [500, 750];
+pub(super) const HEADER_HEIGHT: f32 = 36.;
 
 /// Keep the current glyph during a transport transition without suggesting
 /// that unrelated unavailable tracks can start.
@@ -130,7 +131,7 @@ impl Table {
             let active = page.column == key;
             let mut button = row()
                 .key(format!("sort-{key}"))
-                .size(width, 36.)
+                .size(width, HEADER_HEIGHT)
                 .center_y()
                 .gap(6.)
                 .hover_group();
@@ -164,7 +165,7 @@ impl Table {
         };
         let mut header = row()
             .key("columns")
-            .size(self.width, 36.)
+            .size(self.width, HEADER_HEIGHT)
             .px(self.pad)
             .fill(Color::srgb(0x202020))
             .border_sides([0., 0., 1., 0.], Color::srgb(0x313131))
@@ -210,7 +211,7 @@ impl Table {
         let step = (8. / unit).max(1.);
         el().key(format!("resize-{i}"))
             .absolute(self.pad + self.number + x - 14., 0.)
-            .size(10., 36.)
+            .size(10., HEADER_HEIGHT)
             .center()
             .cursor(Cursor::ResizeColumn)
             .disabled(min == max)

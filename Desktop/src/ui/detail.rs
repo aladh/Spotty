@@ -8,6 +8,8 @@ use crate::{core, model::Item, state::State};
 use rune::{Color, El, Key, TextStyle, Tx, col, el, row, text_input};
 use std::f32::consts::FRAC_PI_2;
 
+pub(super) const COMPACT_BAR: f32 = 64.;
+
 fn cover_size(width: f32) -> f32 {
     if width >= 1000. {
         232.
@@ -198,7 +200,7 @@ pub fn compact(s: &State, item: &Item, w: f32, header: Option<Table>) -> El {
         .fill(canvas())
         .child(
             row()
-                .size(w, 64.)
+                .size(w, COMPACT_BAR)
                 .px(22.)
                 .gap(14.)
                 .center_y()

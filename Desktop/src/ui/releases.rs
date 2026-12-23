@@ -412,11 +412,23 @@ pub fn discography(s: &State, w: f32, focused: bool) -> El {
         .key("release-layout")
         .on_press(|s: &mut State| s.navigate("grid", ""));
     let controls = row().gap(8.).child(sort).child(layout);
+    // With both rails open the catalog can be only 328 points wide.
+    // Give the artist the full line before placing the two switches.
+    let header = if w < 460. {
+        col()
+            .w(w)
+            .px(24.)
+            .gap(12.)
+            .child(browse::title(name).w_full().wrap().max_lines(2).help(name))
+            .child(controls)
+    } else {
+        browse::section_header(name, Some(controls), w)
+    };
     let mut page = col()
         .w(w)
         .pt(22.)
         .gap(12.)
-        .child(browse::section_header(name, Some(controls), w))
+        .child(header.key("release-heading"))
         .child(filters(s, w, true));
     page = super::catalog::status(page, s);
     if s.releases.is_empty() && s.catalog.status.loaded {

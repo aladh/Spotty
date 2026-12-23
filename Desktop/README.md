@@ -86,8 +86,16 @@ cargo test --locked --features demo --test wire
 ```
 
 The input tests send pointer and keyboard events to a Rune runtime. The wire test exchanges
-real Swift and Rust messages in both directions. Neither launches the live app. To inspect
-a rendered scene, build the fixture-only executable. It has no service host, Spotify login
+real Swift and Rust messages in both directions. The Mac browsing checks also exercise the
+service adapter with synthetic artist, release and playback data. None launches the live app.
+
+The renderer paints directly with partial damage. The pinned Rune revision can reuse the
+wrong paint data when switching between several virtual lists
+([anomalyco/rune#11867](https://github.com/anomalyco/rune/issues/11867)). Before enabling
+`retained-paint` on a future revision, run `search_to_discography_with_both_rails_visible`
+and compare the same scenes and CPU samples.
+
+To inspect a rendered scene, build the fixture-only executable. It has no service host, Spotify login
 or audio. Its fixture art comes from the repository's synthetic browsing harness.
 
 ```bash

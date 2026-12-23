@@ -513,3 +513,57 @@ fn follower_count_alone_can_open_artist_about() {
     assert!(rt.state.about);
     assert!(rt.find("about-dialog").is_some());
 }
+
+#[test]
+fn leaving_search_through_an_artist_link_releases_the_text_field() {
+    let mut rt = window();
+    press(&mut rt, "search");
+    type_key(&mut rt, Key::Text("a".into()));
+    assert_eq!(focused(&mut rt).as_deref(), Some("search"));
+    let (_, y) = rt.find("track-0").unwrap();
+    rt.pointer_move(340., y + 10.);
+    rt.frame(0.02);
+    rt.pointer_down(340., y + 10.);
+    rt.pointer_up(340., y + 10.);
+    settle(&mut rt);
+    assert_eq!(rt.state.window.page.uri, "spotify:artist:0");
+    assert!(!rt.state.search.focused);
+    type_key(&mut rt, Key::Text(" ".into()));
+    assert!(rt.state.player.playing);
+    assert_eq!(rt.state.search.text, "a");
+    assert_eq!(rt.state.window.page.uri, "spotify:artist:0");
+}
+
+#[test]
+fn search_to_discography_with_both_rails_visible() {
+    let mut s = crate::demo::fixture();
+    s.navigate("open", "spotify:playlist:0");
+    s.navigate("panel", "queue");
+    let mut rt = Runtime::new(s, view, (960., 640.), Env::new(true, 1.));
+    rt.on_key = Some(key);
+    rt.poll = Some(State::poll);
+    settle(&mut rt);
+    for (from, to) in [(233., 277.), (677., 540.)] {
+        rt.pointer_down(from, 260.);
+        rt.pointer_move(to, 260.);
+        rt.pointer_up(to, 260.);
+        settle(&mut rt);
+    }
+    assert_eq!((rt.state.sidebar, rt.state.inspector), (260., 360.));
+    press(&mut rt, "search");
+    type_key(&mut rt, Key::Text("a".into()));
+    settle(&mut rt);
+    let (_, y) = rt.find("track-0").unwrap();
+    rt.pointer_move(392., y + 10.);
+    rt.frame(0.016);
+    rt.pointer_down(392., y + 10.);
+    rt.pointer_up(392., y + 10.);
+    settle(&mut rt);
+    assert_eq!(rt.state.window.page.uri, "spotify:artist:0");
+    rt.update(|s, _| s.navigate("open", "discography:spotify:artist:0"));
+    settle(&mut rt);
+    press(&mut rt, "release-layout");
+    assert!(rt.state.window.page.grid);
+    assert_eq!(rt.state.window.panel, "queue");
+    assert!(!rt.state.player.playing);
+}

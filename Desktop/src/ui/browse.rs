@@ -265,6 +265,7 @@ fn retry(s: &State, label: &str, error: &str, w: f32) -> El {
     let enabled = s.session.catalog && !s.catalog.status.loading;
     let stamp = s.stamp();
     row()
+        .key(format!("retry-{label}"))
         .w(w)
         .px(24.)
         .center_y()
@@ -285,7 +286,14 @@ fn retry(s: &State, label: &str, error: &str, w: f32) -> El {
 }
 
 fn categories(s: &State, w: f32) -> El {
-    let mut tabs = row().w(w).px(24.).gap(8.).scroll_x().h(40.).center_y();
+    let mut tabs = row()
+        .key("categories")
+        .w(w)
+        .px(24.)
+        .gap(8.)
+        .scroll_x()
+        .h(40.)
+        .center_y();
     for name in ["All", "Artists", "Songs", "Albums", "Playlists"] {
         tabs = tabs.child(
             chip(name, s.window.page.category == name)
@@ -301,10 +309,13 @@ pub fn results(s: &State, w: f32, focused: bool) -> El {
     let all = category == "All";
     let mut page = col().w(w).gap(14.).pt(16.);
     if s.window.search.trim().is_empty() {
-        return page.child(empty(
-            "Search Spotify",
-            "Find songs, artists, albums, and playlists.",
-        ));
+        return page.child(
+            empty(
+                "Search Spotify",
+                "Find songs, artists, albums, and playlists.",
+            )
+            .key("search-prompt"),
+        );
     }
     page = super::catalog::status(page.child(categories(s, w)), s);
     let mut any = false;
@@ -316,7 +327,9 @@ pub fn results(s: &State, w: f32, focused: bool) -> El {
         if !s.order.is_empty() {
             let table = Table::new(if all { Kind::Preview } else { Kind::Songs }, w);
             if all {
-                page = page.child(section_header("Songs", Some(show_all("Songs")), w));
+                page = page.child(
+                    section_header("Songs", Some(show_all("Songs")), w).key("songs-heading"),
+                );
             } else {
                 page = page.child(table.header(s));
             }
@@ -342,6 +355,7 @@ pub fn results(s: &State, w: f32, focused: bool) -> El {
         {
             let block = if all {
                 col()
+                    .key(format!("results-{name}"))
                     .w(w)
                     .child(section_header(name, Some(show_all(name)), w))
                     .child(shelf(s, &section.items, i, w))
@@ -358,10 +372,13 @@ pub fn results(s: &State, w: f32, focused: bool) -> El {
         } else {
             category.to_lowercase()
         };
-        page = page.child(empty(
-            &format!("No {category} found"),
-            "Check the spelling or try another search.",
-        ));
+        page = page.child(
+            empty(
+                &format!("No {category} found"),
+                "Check the spelling or try another search.",
+            )
+            .key("no-results"),
+        );
     }
     page
 }

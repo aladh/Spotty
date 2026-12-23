@@ -673,6 +673,11 @@ impl State {
         let changed = crate::demo::poll(self, now, tx);
         #[cfg(not(feature = "demo"))]
         let changed = false;
+        // Inline links and external URLs can navigate without moving focus.
+        // A keystroke on the destination must not reopen Search.
+        if self.window.page.uri != "search" && tx.focused() == Some("search") {
+            tx.blur();
+        }
         let animate = self.player.playing
             && self.timeline.seek.is_none()
             && self.timeline.sample.duration > 0.;

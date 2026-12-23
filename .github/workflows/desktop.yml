@@ -98,10 +98,17 @@ jobs:
           # for catching paint and layout regressions in the fixture scenes.
           cargo build --locked --features demo --bin spotty-demo
           mkdir -p target/scenes
+          capture_scene() {
+            local output="target/scenes/$2.png"
+            target/debug/spotty-demo --snap "$output" --scene "$1" --size "$3" --scale "$4"
+            test -s "$output"
+          }
           for scene in playlist home artist album search liked queue history devices signed-out; do
-            target/debug/spotty-demo --snap "target/scenes/$scene.png" --scene "$scene" --size 1220x780 --scale 1
-            test -s "target/scenes/$scene.png"
+            capture_scene "$scene" "$scene" 1220x780 1
           done
+          capture_scene playlist playlist-wide 1728x1080 1
+          capture_scene playlist playlist-retina 1220x780 2
+          capture_scene queue queue-retina 960x640 2
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: "!cancelled() && steps.scenes.outcome == 'success'"
         with:

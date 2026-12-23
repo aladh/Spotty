@@ -126,8 +126,9 @@ larger display mode and verifies restoration through the GUI regression helper.
 
 Under `../.build/scene-comparison/`, use only runs with both entries in their
 `summary.json`. The top-level summary repeats the latest matching pair.
-The Desktop workflow saves three pairs and package sizes in `desktop-measurements`
-and 1× fixture images in `desktop-scenes`.
+The Desktop workflow saves three pairs and package sizes in `desktop-measurements`.
+The `desktop-scenes` artifact includes 1× fixtures at default and wide widths,
+plus a 2× playlist and a 2× queue at the minimum window size.
 
 To isolate rendering, build the release demo above and run `python3 measure.py` on a visible
 display. This measures the standalone process on a 1,000-row playlist, including a scripted

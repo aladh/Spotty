@@ -27,6 +27,13 @@ pub fn green() -> Color {
 pub fn hover() -> Color {
     Color::srgb(0x232323)
 }
+
+// A single selection changes its row and action together. Let the new
+// highlight replace the old one in the same frame as keyboard focus.
+pub fn selectable_row(chosen: bool) -> El {
+    rune::row().a11y_selected(chosen).motion(rune::Spring::NONE)
+}
+
 pub fn selected(focused: bool) -> Color {
     Color::srgb(if focused { 0x414141 } else { 0x303030 })
 }

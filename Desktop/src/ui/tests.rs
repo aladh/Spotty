@@ -834,3 +834,35 @@ fn accessibility_tree_reports_current_track_and_actual_sort_order() {
     assert!(sorted(&rt, "Sorted ascending"));
     assert!(!row(&rt, "Current track, playing"));
 }
+
+#[test]
+fn moving_selection_paints_one_complete_highlight_on_the_first_frame() {
+    let mut rt = window();
+    rt.window_focus(true);
+    rt.set_system_reduced_motion(false);
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    rt.pointer_move(80., 28.);
+    settle(&mut rt);
+    let check = |rt: &Runtime<State>, id| {
+        let y = rt.find(&row_key("row", id)).unwrap().1;
+        let mut fills = rt.elements().into_iter().filter(|e| {
+            e.rect[2] > 500. && e.rect[3] == 56. && e.rect[1] > TOOLBAR && e.fill.a > 0.
+        });
+        let highlight = fills.next().expect("missing row selection");
+        assert_eq!(highlight.rect[1] + 28., y);
+        assert_eq!(highlight.fill, selected(rt.window_focused()));
+        assert!(
+            fills.next().is_none(),
+            "stale highlight on the previous row"
+        );
+    };
+    check(&rt, "row-1");
+    type_key(&mut rt, Key::Down);
+    check(&rt, "row-2");
+    type_key(&mut rt, Key::Up);
+    check(&rt, "row-1");
+    rt.window_focus(false);
+    rt.frame(0.016);
+    check(&rt, "row-1");
+}

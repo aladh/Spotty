@@ -209,7 +209,7 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
     let press = valid.clone();
     let double = valid.clone();
     let keyboard = valid.clone();
-    let mut view = row()
+    let mut view = selectable_row(chosen)
         .key(key.clone())
         .role("row")
         .label(format!(
@@ -220,7 +220,6 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
             spoken_duration(t.duration),
             spoken_current(current, s.player.playing)
         ))
-        .a11y_selected(chosen)
         .focusable(true)
         .focus_on_press()
         .focus_ring(1.5, -1., Color::WHITE)

@@ -221,7 +221,7 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
     } else {
         artist_links(s, &t.artists, gray(), "")
     };
-    let mut line = row()
+    let mut line = selectable_row(chosen)
         .key(key.clone())
         .w_full()
         .h(64.)
@@ -235,7 +235,6 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
         .focusable(true)
         .focus_on_press()
         .focus_ring(1.5, -1., Color::WHITE)
-        .a11y_selected(chosen)
         .label(format!(
             "{}, {}, {}{}",
             t.title,

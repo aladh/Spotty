@@ -291,8 +291,7 @@ fn library_row(s: &State, i: usize, focused: bool) -> El {
     };
     let click = valid.clone();
     let keys = valid.clone();
-    let mut line = row()
-        .a11y_selected(chosen)
+    let mut line = selectable_row(chosen)
         .w_full()
         .h(64.)
         .radius(5.)

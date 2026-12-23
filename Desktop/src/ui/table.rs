@@ -335,10 +335,9 @@ impl Table {
         let valid =
             move |s: &State| s.current(stamp) && s.projection == revision && i < s.order.len();
         let key = row_key("row", &t.id);
-        let mut line = row()
+        let mut line = selectable_row(chosen)
             .role("row")
             .label(access)
-            .a11y_selected(chosen)
             .position_in_set(i + 1, s.order.len())
             .w_full()
             .h(56.)

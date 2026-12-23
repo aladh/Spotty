@@ -34,21 +34,24 @@ final class DesktopComparison {
     static func run() throws {
         stage("checking isolation")
         try BrowsingRun.verifyNetworkSandbox()
-        guard CommandLine.arguments.count == 2 else { throw BrowsingFailure.invalidScenario }
-        let renderer = CommandLine.arguments[1]
+        // A bare positional argument is a document-open request to AppKit.
+        guard CommandLine.arguments.count == 3, CommandLine.arguments[1] == "-SpottyComparisonScene" else {
+            throw BrowsingFailure.invalidScenario
+        }
+        let renderer = CommandLine.arguments[2]
         stage("generating fixtures")
         let artwork = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         // Covers partial fixture creation, loader failure and a returning event loop.
         defer { try? FileManager.default.removeItem(at: artwork) }
         let comparison = try DesktopComparison(artwork: artwork)
         instance = comparison
-        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         stage("starting scene")
         switch renderer {
         case "swiftui":
-            comparison.start(renderer)
+            // SwiftUI creates the application singleton and installs its delegate.
             Reference.main()
         case "rune":
+            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
             guard let desktop = DesktopApplication() else { throw BrowsingFailure.checkpoint("desktop.loader") }
             let host = DesktopHost(
                 player: comparison.player, output: desktop.output, start: { comparison.start(renderer) })
@@ -64,6 +67,7 @@ final class DesktopComparison {
         init() {
             guard let instance = DesktopComparison.instance else { fatalError("Comparison is missing") }
             comparison = instance
+            instance.start("swiftui")
         }
 
         var body: some Scene {
@@ -74,8 +78,8 @@ final class DesktopComparison {
     private func start(_ renderer: String) {
         Task {
             do {
-                Self.stage("waiting for a visible window and Home content")
-                let window = try await ready()
+                // Match BrowsingRun.start. Playback events arrive independently
+                // during restoration, including while the service is paused.
                 let input = Task.detached(priority: .userInitiated) { [playback = world.playback] in
                     let clock = ContinuousClock()
                     var next = clock.now
@@ -86,6 +90,8 @@ final class DesktopComparison {
                     }
                 }
                 defer { input.cancel() }
+                Self.stage("waiting for a visible window and Home content")
+                let window = try await ready()
                 try await measure(renderer, window: window, playing: false)
                 guard player.canTogglePlayback else { throw BrowsingFailure.checkpoint("comparison.toggle") }
                 player.togglePlayback()
@@ -108,17 +114,48 @@ final class DesktopComparison {
     }
 
     private func ready() async throws -> NSWindow {
+        let app = NSApplication.shared
+        let target = NSSize(width: 1220, height: 780)
+        var selected: NSWindow?
         for _ in 0..<300 {
-            if let window = NSApplication.shared.windows.first(where: { $0.isVisible && $0.canBecomeMain }),
-                player.isConnected, player.hasCurrentTrack, !player.catalog.homeLibrary.homeSections.isEmpty
+            // The harness runs from a terminal, without Launch Services bringing
+            // the scene to the front. Present it before waiting on its .task.
+            if selected == nil,
+                let window = app.windows.first(where: { $0.identifier?.rawValue == "main" })
+                    ?? app.windows.first(where: { $0.canBecomeMain && $0.frame.width >= 960 })
             {
-                window.setContentSize(NSSize(width: 1220, height: 780))
+                selected = window
+                app.activate()
+                window.setContentSize(target)
                 window.center()
                 window.makeKeyAndOrderFront(nil)
+            }
+            if let window = selected, window.isVisible, window.occlusionState.contains(.visible),
+                player.isConnected, player.hasCurrentTrack, player.canTogglePlayback,
+                !player.catalog.homeLibrary.homeSections.isEmpty
+            {
+                // Native title bars can reserve different amounts of space.
+                // Match the actual content rectangles for both renderers.
+                if let size = window.contentView?.bounds.size, size != target {
+                    var frame = window.frame
+                    frame.size.width += target.width - size.width
+                    frame.size.height += target.height - size.height
+                    window.setFrame(frame, display: true)
+                    window.center()
+                }
                 return window
             }
             try await ContinuousClock().sleep(for: .milliseconds(50))
         }
+        let windows = app.windows.map {
+            "\($0.frame.size) visible=\($0.isVisible) shown=\($0.occlusionState.contains(.visible)) main=\($0.canBecomeMain)"
+        }
+        Self.stage(
+            "windows=\(windows) active=\(app.isActive) restored=\(world.snapshot().requests["account.has-grant"] != nil)"
+        )
+        Self.stage(
+            "connected=\(player.isConnected) track=\(player.hasCurrentTrack) controls=\(player.canTogglePlayback) "
+                + "sections=\(player.catalog.homeLibrary.homeSections.count)")
         throw BrowsingFailure.checkpoint("comparison.ready")
     }
 

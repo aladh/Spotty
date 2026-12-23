@@ -55,6 +55,7 @@ jobs:
                        executable_bytes=files["Spotty.app/Contents/MacOS/Spotty"], file_count=len(files),
                        renderer_bytes=files["Spotty.app/Contents/Frameworks/libspotty_desktop.dylib"])
           print("SPOTTY_SIZE", json.dumps(sizes, sort_keys=True))
+          Path("dist/size.json").write_text(json.dumps(sizes, indent=2) + "\n")
           PYTHON
       - name: Compare synthetic Home scenes when WindowServer is available
         env:
@@ -65,20 +66,30 @@ jobs:
           else
             echo "::notice::No Aqua login session. No macOS CPU or memory samples collected."
           fi
+      - name: Save Mac measurements
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        with:
+          name: desktop-measurements
+          path: |
+            dist/size.json
+            .build/scene-comparison/summary.json
+            .build/scene-comparison/run.*/*-paused.json
+            .build/scene-comparison/run.*/*-playing.json
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Render isolated scenes
         id: scenes
         if: "!cancelled() && steps.bundle.outcome == 'success'"
+        timeout-minutes: 5
         working-directory: Desktop
         run: |
-          cargo build --locked --features demo --release --bin spotty-demo
+          # Reuse the build from the wire tests. Debug assertions are valuable
+          # for catching paint and layout regressions in the fixture scenes.
+          cargo build --locked --features demo --bin spotty-demo
           mkdir -p target/scenes
-          measurements=../.build/scene-comparison
-          if test -f "$measurements/summary.json"; then
-            cp "$measurements/summary.json" target/scenes/
-            cp "$measurements"/run.*/{rune,swiftui}-{paused,playing}.json target/scenes/
-          fi
           for scene in playlist home artist album search queue history devices signed-out; do
-            target/release/spotty-demo --snap "target/scenes/$scene.png" --scene "$scene" --size 1220x780 --scale 1
+            target/debug/spotty-demo --snap "target/scenes/$scene.png" --scene "$scene" --size 1220x780 --scale 1
             test -s "target/scenes/$scene.png"
           done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

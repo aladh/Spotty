@@ -114,6 +114,10 @@ run `./compare.sh`. Leave the window visible. This builds a separate sandboxed e
 and runs the reference and new Home scenes in fresh processes with the same synthetic
 services. It records 10 seconds each of paused and simulated playback after warm-up.
 The summary and per-run samples are under `../.build/scene-comparison/`.
+The Desktop workflow saves the measured app sizes and available samples in
+`desktop-measurements`. It writes a comparison summary only when both processes
+complete with matching window sizes and display scales. The separate
+`desktop-scenes` artifact contains 1× images from the fixture executable.
 
 To isolate rendering, build the release demo above and run `python3 measure.py` on a visible
 display. This measures the standalone process on a 1,000-row playlist, including a scripted

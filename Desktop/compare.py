@@ -16,7 +16,8 @@ raw = root / f"{renderer}.stdout"
 errors = root / f"{renderer}.log"
 try:
     with raw.open("wb") as stdout, errors.open("wb") as stderr:
-        completed = subprocess.run([executable, renderer], stdout=stdout, stderr=stderr, timeout=90)
+        completed = subprocess.run([executable, "-SpottyComparisonScene", renderer],
+                                   stdout=stdout, stderr=stderr, timeout=90)
 except subprocess.TimeoutExpired:
     print(errors.read_text(errors="replace")[-2000:], file=sys.stderr)
     raise
@@ -48,10 +49,12 @@ for row in raw.read_text().splitlines():
     }
 if set(measurements) != {"paused", "playing"}:
     raise SystemExit(f"No complete {renderer} measurements")
+print(renderer, json.dumps(measurements, sort_keys=True), flush=True)
 if renderer == "rune":
+    if "swiftui" not in summaries:
+        raise SystemExit("Missing SwiftUI reference for this pair")
     for phase, values in measurements.items():
         if summaries["swiftui"][phase]["window"] != values["window"]:
-            raise SystemExit("The two windows have different sizes or display scales")
+            raise SystemExit(f"Windows differ at {phase}: {summaries['swiftui'][phase]['window']} vs {values['window']}")
 summaries[renderer] = measurements
 output.write_text(json.dumps(summaries, indent=2) + "\n")
-print(renderer, json.dumps(measurements, sort_keys=True))

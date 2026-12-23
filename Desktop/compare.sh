@@ -60,8 +60,12 @@ codesign --verify --deep --strict "$app"
 if [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
     codesign --verify --strict -R '=anchor apple generic' "$app"
 fi
+# Keep independent evidence from either process on failure. Publish only a
+# complete matching pair and fail this command when either launch fails.
+result=0
 for renderer in swiftui rune; do
-    python3 Desktop/compare.py "$app" "$renderer" "$out"
+    python3 Desktop/compare.py "$app" "$renderer" "$out" || result=1
 done
+if (( result != 0 )); then exit "$result"; fi
 cp "$out/summary.json" "$out/publish.json"
 mv "$out/publish.json" "$work/summary.json"

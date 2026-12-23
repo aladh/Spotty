@@ -24,6 +24,7 @@ class SceneComparison(unittest.TestCase):
         script = Path(__file__).resolve().parents[1] / "Desktop" / "compare.py"
 
         def scene(args, **options):
+            self.assertEqual(args, [app / "Contents/MacOS/SceneComparison", "-SpottyComparisonScene", renderer])
             options["stdout"].write(text.encode())
             options["stderr"].write(b"diagnostic")
             if timeout:
@@ -55,6 +56,10 @@ class SceneComparison(unittest.TestCase):
             return "".join(f"SPOTTY_SAMPLE {renderer} {phase} 1220x780@{scale} {samples}\n"
                            for phase in ("paused", "playing"))
 
+        with self.assertRaisesRegex(SystemExit, "Missing SwiftUI reference"):
+            self.compare("rune", lines("rune", 2))
+        self.assertFalse(self.summary.exists())
+        self.assertTrue((self.root / "rune-playing.json").is_file())
         with self.assertRaises(SystemExit):
             self.compare("swiftui", lines("swiftui", 2).splitlines()[0])
         self.compare("swiftui", lines("swiftui", 2))

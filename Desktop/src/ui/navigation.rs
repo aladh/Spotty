@@ -311,7 +311,6 @@ fn library_row(s: &State, i: usize, focused: bool) -> El {
         .focusable(true)
         .focus_on_press()
         .focus_ring(1.5, -1., Color::WHITE)
-        .hover_group()
         .on_press(move |s: &mut State| {
             if click(s) {
                 choose(s, i, true);

@@ -31,7 +31,11 @@ pub fn hover() -> Color {
 // A single selection changes its row and action together. Let the new
 // highlight replace the old one in the same frame as keyboard focus.
 pub fn selectable_row(chosen: bool) -> El {
-    rune::row().a11y_selected(chosen).motion(rune::Spring::NONE)
+    rune::row()
+        .a11y_selected(chosen)
+        .motion(rune::Spring::NONE)
+        .hover_group()
+        .hover_motion(rune::Anim::INSTANT, rune::Anim::INSTANT)
 }
 
 pub fn selected(focused: bool) -> Color {

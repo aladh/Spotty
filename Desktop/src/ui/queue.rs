@@ -228,7 +228,6 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
         .px(8.)
         .center_y()
         .gap(12.)
-        .hover_group()
         .radius(6.)
         .role("listitem")
         .cursor(Cursor::Pointer)

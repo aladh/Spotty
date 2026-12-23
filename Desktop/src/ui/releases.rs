@@ -229,7 +229,6 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
         .radius(6.)
         .pr(12.)
         .center_y()
-        .hover_group()
         .on_press(move |s: &mut State, tx: &mut Tx| {
             if press(s) {
                 select(s, &a, i, modifiers(tx.mods()));

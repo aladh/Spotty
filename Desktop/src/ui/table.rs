@@ -346,7 +346,6 @@ impl Table {
             .focusable(true)
             .focus_ring(1.5, -1., Color::WHITE)
             .focus_on_press()
-            .hover_group()
             .on_press(move |s: &mut State, tx: &mut Tx| {
                 if valid(s) {
                     s.select(i, actions::modifiers(tx.mods()));

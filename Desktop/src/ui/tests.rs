@@ -846,7 +846,14 @@ fn moving_selection_paints_one_complete_highlight_on_the_first_frame() {
     settle(&mut rt);
     let check = |rt: &Runtime<State>, id| {
         let y = rt.find(&row_key("row", id)).unwrap().1;
-        let mut fills = rt.elements().into_iter().filter(|e| {
+        let rows = rt.elements();
+        let other = row_key("row", if id == "row-1" { "row-2" } else { "row-1" });
+        let previous = rows
+            .iter()
+            .find(|e| e.key.as_ref() == Some(&other))
+            .unwrap();
+        assert_eq!(previous.hover, 0., "the other row still has a hover tint");
+        let mut fills = rows.iter().filter(|e| {
             e.rect[2] > 500. && e.rect[3] == 56. && e.rect[1] > TOOLBAR && e.fill.a > 0.
         });
         let highlight = fills.next().expect("missing row selection");

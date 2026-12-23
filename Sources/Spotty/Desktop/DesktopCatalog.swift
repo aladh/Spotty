@@ -67,6 +67,8 @@ final class DesktopCatalog {
         }
     }
 
+    // Every Spotify release has an album resource, including singles, EPs
+    // and compilations. The artist's releaseKinds only classify the filters.
     func loadAlbum(_ request: DesktopRequest) -> Bool {
         guard let route, current(route), route.discography, let artist = route.item,
             request.command.request == route.request, let uri = request.command.item?.uri,

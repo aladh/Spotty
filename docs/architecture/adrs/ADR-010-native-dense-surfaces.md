@@ -1,6 +1,7 @@
 # ADR 010: Direct AppKit ownership for dense browsing surfaces
 
-Status: accepted on 2026-09-12.
+Status: accepted on 2026-09-12. [ADR 011](ADR-011-rune-blood-desktop.md) supersedes AppKit and
+SwiftUI ownership of the content hierarchy. The interaction, identity and verification rules still apply.
 
 ## Context
 

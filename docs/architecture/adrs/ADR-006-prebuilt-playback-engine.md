@@ -1,6 +1,7 @@
 # ADR 006: Consume a prebuilt playback engine through SwiftPM
 
-Status: accepted on 2026-09-04.
+Status: accepted on 2026-09-04. [ADR 011](ADR-011-rune-blood-desktop.md) adds a separate
+renderer build and supersedes the packaging toolchain assumption only.
 
 ## Context
 
@@ -15,8 +16,8 @@ tags in the same repository. Pin the versioned immutable HTTPS archive by SHA-25
 library with its matching generated C
 headers, module map, provenance, and dependency notices. Keep the Swift adapter in source.
 
-Ordinary app compilation and packaging do not invoke Rust tools or silently fall back to a source
-build. Engine development uses an explicit local artifact override. Versioned release URLs select the
+Swift compilation and packaging always use the selected playback binary. They never fall back
+to a source build of the engine. Engine development uses an explicit local artifact override. Versioned release URLs select the
 binary directly; this does not use SwiftPM Git-package semantic-version resolution. Rust source and its locked
 dependency graph remain in the repository; generated binaries stay out of Git.
 

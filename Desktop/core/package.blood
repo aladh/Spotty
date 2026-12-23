@@ -1,0 +1,5 @@
+Package {
+    name: "spotty",
+    ffi: Ffi { symbols: ["spotty_*"] },
+    deps: [Dep { name: "ui.tokens", source: .Blood }, Dep { name: "ui.authority", source: .Blood }],
+}

@@ -29,11 +29,11 @@ optimized closure proofs. App and complete gates restore the full graph; complet
 | Compile-time C/Rust signature compatibility | [Signature fixture](../../../Backend/spotty-playback/abi-signatures.txt), consumed by [generate-c-header.sh](../../../Scripts/generate-c-header.sh), [test_playback_header.py](../../../Scripts/test_playback_header.py), and [tests.rs](../../../Backend/spotty-playback/src/tests.rs) |
 | Reproducible generated declarations and layouts | [Header generator](../../../Scripts/generate-c-header.sh) |
 | Required callbacks, enums, and nullable pointer shapes survive Swift import | [Compiler probes](../../../Scripts/check-c-header-imports.sh) |
-| Immutable matched library/header artifacts; Rust-free app builds | [ADR 006](../adrs/ADR-006-prebuilt-playback-engine.md), [artifact workflow](../../development/playback-artifacts.md) |
+| Pinned playback binary and headers | [ADR 006](../adrs/ADR-006-prebuilt-playback-engine.md), [artifact workflow](../../development/playback-artifacts.md) |
 
 Generated headers do not replace signature/layout probes or memory-ownership review. Published
 consumers validate their selected artifact; the Rust lane validates the evolving producer ABI.
-The selected header and archive must export the same symbols, and every Swift call must exist in
+The selected header and archive must agree on exports. Every Swift call must exist in
 that artifact. Exports shared with the current producer must be consumed; retired exports may remain
 in an older pin, and new producer exports require no call until their artifact is adopted.
 
@@ -46,7 +46,7 @@ owns runtime ports and desktop presentation boundaries.
 ## CI and release workflow
 
 [CI](../../../.github/workflows/ci.yml) and [workflow assertions](../../../Scripts/check-ci-workflow.rb)
-own tool selection, cache integrity, and complete verification. Three unconditional Linux jobs run
+own cache integrity and Swift/engine verification. [Desktop](../../../.github/workflows/desktop.yml) checks Rune/Blood. Three unconditional Linux jobs run
 source policies, domain build/tests, and playback/harness/watchdog/formatter-wrapper tests.
 One ARM64 `xcode-27` job verifies macOS 27, Xcode 27.0, and SDK 27.0, then runs phases sequentially: classified Rust/header
 checks and candidate production, contracts (shipping Debug, format, package, ABI, compiler and

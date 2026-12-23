@@ -139,6 +139,22 @@ private func engineFreePackage() -> Package {
     Package(name: "Spotty", platforms: [.macOS("27.0")], targets: engineFreeTargets())
 }
 
+// Keep the SwiftUI comparison scene available to the existing boundary tests
+// and signed synthetic harness. Shipped binaries have no second window or UI.
+private func desktopExclusions() -> [String] {
+    let common = ["AGENTS.md", "Spotify/AGENTS.md"]
+    guard ProcessInfo.processInfo.environment["SPOTTY_DESKTOP_ONLY"] == "1" else {
+        return common + ["Views/AGENTS.md"]
+    }
+    return common + [
+        "Views", "SwiftUIReference.swift", "AppTermination.swift", "PlaybackKeyboardControls.swift",
+        "PlaybackCommands.swift", "RootView.swift", "Models/CatalogDisplayOccurrence.swift",
+        "Models/CatalogNavigation.swift", "Models/CatalogRouteInteractionState.swift",
+        "Models/DiscographyReleases.swift", "Models/HomeInteractionState.swift", "Models/MediaSelectionModel.swift",
+        "Models/PlaylistLibraryNode.swift", "Models/SearchInteractionState.swift", "Models/SidebarSelection.swift",
+    ]
+}
+
 // These declarations are the sole dependency graph for shipping and focused verification.
 private func desktopAndRuntimeTargets() -> [Target] {
     [
@@ -195,11 +211,7 @@ private func desktopAndRuntimeTargets() -> [Target] {
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Sources/Spotty",
-            exclude: [
-                "AGENTS.md",
-                "Spotify/AGENTS.md",
-                "Views/AGENTS.md",
-            ]
+            exclude: desktopExclusions()
         ),
         .executableTarget(
             name: "SpottyApp",
@@ -297,7 +309,7 @@ let package: Package
             targets: [playbackSelection] + desktopAndRuntimeTargets() + engineFreeTargets()
         )
 
-        // An opt-in, non-shipping app inspects production views through explicitly enabled testability.
+        // An opt-in, non-shipping app exercises the SwiftUI reference and production service adapters.
         // The ordinary package graph (including distribution builds) contains no harness or fixtures.
         if ProcessInfo.processInfo.environment["SPOTTY_BUILD_BROWSING_HARNESS"] == "1" {
             package.products.append(.executable(name: "SpottyBrowsingHarness", targets: ["SpottyBrowsingHarness"]))

@@ -1,0 +1,77 @@
+name: Desktop
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Rune and Blood on Apple Silicon
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "27.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select Xcode and pinned desktop toolchains
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.app
+          python3 Scripts/check_native_environment.py
+          ./Desktop/ci-toolchain.sh
+      - name: Test Blood, the C interface and Rune interaction
+        working-directory: Desktop
+        run: |
+          (cd core && blood pkg fetch && blood check && blood test --release)
+          git diff --exit-code -- core/package.lock
+          cargo fmt --all --check
+          cargo clippy --locked --lib -- -D warnings
+          cargo clippy --locked --features demo --all-targets -- -D warnings
+          cargo test --locked --features demo --lib
+          cargo test --locked --features demo --test wire
+      - name: Build and validate the production app without launching it
+        env:
+          SPOTTY_SIGNING_IDENTITY: "-"
+        run: |
+          ./Scripts/package-app.sh --release
+          ./Scripts/validate-app.sh --local
+          du -sk Spotty.app Spotty.app/Contents/Frameworks/libspotty_desktop.dylib
+      - name: Compare synthetic Home scenes when WindowServer is available
+        env:
+          SPOTTY_PREBUILT_DESKTOP: "1"
+        run: |
+          if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
+            ./Desktop/compare.sh
+          else
+            echo "::notice::No Aqua login session. No macOS CPU or memory samples collected."
+          fi
+      - name: Render isolated scenes
+        working-directory: Desktop
+        run: |
+          cargo build --locked --features demo --release --bin spotty-demo
+          mkdir -p target/scenes
+          if test -f ../.build/scene-comparison/summary.json; then
+            cp ../.build/scene-comparison/summary.json target/scenes/
+          fi
+          for scene in playlist home artist album search queue history devices signed-out; do
+            target/release/spotty-demo --snap "target/scenes/$scene.png" --scene "$scene" --size 1220x780 --scale 1
+            test -s "target/scenes/$scene.png"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-scenes
+          path: Desktop/target/scenes
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: spotty-desktop
+          path: Desktop/target/package/release
+          if-no-files-found: error
+          retention-days: 2

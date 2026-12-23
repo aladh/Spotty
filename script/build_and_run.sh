@@ -2,7 +2,13 @@
 set -euo pipefail
 
 if [[ "${1:-}" == "--demo" ]]; then
-    exec "${0:A:h:h}/Scripts/browse-synthetic.sh" --interactive "${@:2}"
+    # Profile scenarios still target the installed reference workload.
+    for flag in "${@:2}"; do
+        if [[ "$flag" == --profile || "$flag" == --scenario ]]; then
+            exec "${0:A:h:h}/Scripts/browse-synthetic.sh" --interactive "${@:2}"
+        fi
+    done
+    exec "${0:A:h:h}/Scripts/browse-synthetic.sh" --interactive --desktop "${@:2}"
 fi
 
 mode="${1:-run}"

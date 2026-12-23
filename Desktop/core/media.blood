@@ -1,0 +1,61 @@
+// Render and invoke the same intent. The session service makes the final
+// decision against its live account, engine, route, and command permits.
+priv const PLAY: u64 = 1
+priv const PAUSE: u64 = 2
+priv const RESTART: u64 = 3
+priv const DISABLED: u64 = 4
+
+@repr(C) @derive(Copy)
+pub struct Intent {
+    pub connected: bool
+    pub can_start: bool
+    pub playable: bool
+    pub current: bool
+    pub playing: bool
+    pub restart: bool
+}
+
+@export("spotty_activation")
+pub fn activation(intent: Intent) -> u64 {
+    let action = if intent.restart { RESTART } else if intent.current && intent.playing { PAUSE } else { PLAY }
+    if !intent.connected || !intent.can_start || (!intent.playable && action != PAUSE) {
+        return action + DISABLED
+    }
+    action
+}
+
+// Anchor progress only to a confirmed sample. Do not infer a track change or
+// send an implicit skip when a position runs up to the end of a song.
+@export("spotty_position")
+pub fn position(anchor: u64, elapsed: u64, duration: u64, playing: bool) -> u64 {
+    if duration == 0 { return anchor }
+    if anchor >= duration { return duration }
+    if !playing { return anchor }
+    anchor + std.num.min(elapsed, duration - anchor)
+}
+
+// The command stream never sees URLs. Only these three destination types can
+// enter navigation, and the only output from opening a URL is a catalog URI.
+priv fn resource(link: str) -> str {
+    let parts: Vec<str> = []
+    if link.starts_with("spotify:") {
+        let route = link[8..link.len()].clone()
+        parts = route.split(":")
+    } else if link.starts_with("https://open.spotify.com/") {
+        let url = link[25..link.len()].clone()
+        let path = url[0..std.num.min(url.find("?") ?? url.len(), url.find("#") ?? url.len())].clone()
+        parts = path.split("/")
+        if parts.len() > 0 && parts[0].starts_with("intl-") { parts = parts.slice(1, parts.len()) }
+    }
+    if parts.len() != 2 { return "" }
+    let kind = parts[0].clone()
+    if kind != "artist" && kind != "playlist" && kind != "album" { return "" }
+    let id = parts[1].clone()
+    if id.len() == 0 || id.len() > 22 { return "" }
+    for c in id.chars() {
+        if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+            return ""
+        }
+    }
+    "spotify:$kind:$id"
+}

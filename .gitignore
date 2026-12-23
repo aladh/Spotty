@@ -12,3 +12,5 @@ dist/
 .spotty-connect-device-id
 __pycache__/
 *.py[cod]
+Desktop/target/
+Desktop/core/.blood/

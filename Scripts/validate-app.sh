@@ -80,6 +80,21 @@ if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$info_plist")" !=
     exit 1
 fi
 
+desktop_library="$app_path/Contents/Frameworks/libspotty_desktop.dylib"
+if [[ ! -s "$desktop_library" || ! -s "$app_path/Contents/Resources/DesktopNotices.md" \
+    || "$(lipo -archs "$desktop_library")" != arm64 ]]; then
+    print -u2 "Missing ARM64 Spotty desktop or its license notices"
+    exit 1
+fi
+codesign --verify --strict "$desktop_library"
+exports="$(nm -gjU "$desktop_library")"
+for symbol in spotty_run spotty_publish spotty_artwork spotty_did_shutdown; do
+    if ! grep -Fxq "_$symbol" <<< "$exports"; then
+        print -u2 "Desktop is missing _$symbol"
+        exit 1
+    fi
+done
+
 sparkle_framework="$app_path/Contents/Frameworks/Sparkle.framework"
 if [[ ! -x "$sparkle_framework/Sparkle" ]]; then
     print -u2 "Missing embedded Sparkle framework"

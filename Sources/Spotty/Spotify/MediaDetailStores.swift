@@ -71,6 +71,7 @@ final class ArtistDetailStore {
     var popularTracks: CatalogTrackCollection { detail.artistContent.popularTracks }
     var popularPreview: CatalogTrackCollection { detail.artistContent.popularPreview }
     var artistTracks: [String: CatalogArtistPopularTrack] { detail.artistContent.artistTracks }
+    var hasLoadedContent: Bool { detail.hasLoadedContent }
     var isLoading: Bool { detail.isLoading }
     var error: String? { detail.error }
     var isShowingCachedContent: Bool { detail.isShowingCachedContent }

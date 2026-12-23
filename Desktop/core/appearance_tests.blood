@@ -1,0 +1,12 @@
+test "bright album art preserves an AA contrast for the secondary line" {
+    for rgb in [0x00ff00u32, 0xffff00u32, 0xffffffu32, 0x191414u32] {
+        assert ui.tokens.meets_aa(0xd9d9d9, surface(rgb))
+    }
+    assert surface(0x283a51) == 0x283a51
+}
+
+test "heading counts joined emoji and combining accents as a unit" {
+    assert heading("ééééé", 180) == heading("e\u{0301}e\u{0301}e\u{0301}e\u{0301}e\u{0301}", 180)
+    assert heading("👩‍🎤🎵", 180) == heading("音楽", 180)
+    assert heading("Moonlit Drive", 880) == 96
+}

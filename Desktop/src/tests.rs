@@ -1,0 +1,124 @@
+use super::{core::Modifiers, demo, model::*};
+
+#[test]
+fn native_blood_preserves_duplicate_rows_and_window_interaction() {
+    let mut s = demo::fixture();
+    s.navigate("open", "spotify:playlist:0");
+    assert_eq!(s.order.len(), 1000, "{:?}", s.error);
+    assert_eq!(s.track(0).title, "Silver Lining");
+    s.select(0, Modifiers::default());
+    s.select(
+        48,
+        Modifiers {
+            toggle: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(s.selected(), ["row-0", "row-48"]);
+    s.navigate("sort", "title");
+    s.navigate("filter", "SÍLVER");
+    assert_eq!(s.order.len(), 21);
+    assert_eq!(s.selected(), ["row-0", "row-48"]);
+    s.navigate("open", "home");
+    s.navigate("back", "");
+    assert_eq!(s.window.page.uri, "spotify:playlist:0");
+    assert_eq!(s.selected(), ["row-0", "row-48"]);
+    s.navigate("filter", "glass");
+    assert!(s.selected().is_empty());
+    s.navigate("escape", "");
+    assert!(s.selected().is_empty());
+    assert_eq!(s.order.len(), 1000);
+}
+
+#[test]
+fn artwork_uses_original_jpegs() {
+    let s = demo::initial();
+    assert_eq!(s.artwork.tint(Some("demo-0")), rune::Color::srgb(0x283a51));
+}
+
+#[test]
+fn clock_cannot_change_catalog_and_late_events_cannot_restore_old_account() {
+    let mut s = demo::fixture();
+    s.navigate("open", "spotify:playlist:0");
+    let order = s.order.as_ptr();
+    s.receive(Message {
+        account: 1,
+        event: Event::Clock(Clock {
+            token: 1,
+            position: 56.,
+            duration: 180.,
+        }),
+    });
+    assert_eq!(s.position(), 56.);
+    assert_eq!(s.order.as_ptr(), order);
+    s.receive(Message {
+        account: 1,
+        event: Event::Clock(Clock {
+            token: 2,
+            ..Default::default()
+        }),
+    });
+    assert_eq!(s.position(), 56.);
+    s.command(Command::Logout);
+    s.receive(Message {
+        account: 1,
+        event: Event::Session(Session {
+            connected: true,
+            ..Default::default()
+        }),
+    });
+    assert!(!s.session.connected);
+    assert_eq!(s.window.page.uri, "home");
+    assert!(s.order.is_empty() && s.queue_ids().is_empty() && s.library_rows.is_empty());
+}
+
+#[test]
+fn converts_translucent_provider_pixels_to_straight_srgb() {
+    let mut rgba = [60, 128, 0, 128, 255, 255, 255, 255, 0, 0, 0, 0];
+    crate::artwork::straight_alpha(&mut rgba);
+    assert_eq!(rgba, [120, 255, 0, 128, 255, 255, 255, 255, 0, 0, 0, 0]);
+}
+
+#[test]
+fn rejected_artwork_requests_release_their_slots() {
+    extern "C" fn reject(_: *const u8, _: usize) -> bool {
+        false
+    }
+    let mut state = crate::state::State::new(Some(reject));
+    for n in 0..12 {
+        state.request_art(format!("synthetic-{n}"), 112);
+    }
+    assert!(state.artwork.pending.is_empty());
+}
+
+#[test]
+fn jitter_preserves_the_clock_and_only_moderate_drift_is_eased() {
+    let mut s = demo::fixture();
+    let tick = |s: &mut crate::state::State, position| {
+        s.receive(Message {
+            account: 1,
+            event: Event::Clock(Clock {
+                token: 1,
+                position,
+                duration: 180.,
+            }),
+        })
+    };
+    s.player.playing = true;
+    s.clock = 10.;
+    tick(&mut s, 10.2);
+    assert_eq!(s.position(), 10.);
+    tick(&mut s, 11.);
+    assert_eq!(s.position(), 10.);
+    s.clock = 10.3;
+    assert!(s.position() > 10.3 && s.position() < 11.3);
+    s.clock = 11.;
+    assert_eq!(s.position(), 12.);
+    tick(&mut s, 80.);
+    assert_eq!(s.position(), 80.);
+    s.player.playing = false;
+    tick(&mut s, 81.);
+    assert_eq!(s.position(), 81.);
+    s.clock = 15.;
+    assert_eq!(s.position(), 81.);
+}

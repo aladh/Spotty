@@ -2,7 +2,6 @@ import Foundation
 import OSLog
 import Observation
 import Sparkle
-import SwiftUI
 
 /// The live app owns Sparkle separately from Spotify account and playback lifetimes.
 @MainActor
@@ -47,16 +46,5 @@ final class AppUpdater {
     func checkForUpdates() {
         guard controller.updater.canCheckForUpdates else { return }
         controller.checkForUpdates(nil)
-    }
-}
-
-struct UpdateCommands: Commands {
-    let updater: AppUpdater
-
-    var body: some Commands {
-        CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { updater.checkForUpdates() }
-                .disabled(!updater.canCheckForUpdates)
-        }
     }
 }

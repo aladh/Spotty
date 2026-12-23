@@ -1,0 +1,31 @@
+// Shared native UI policy. Rune shapes the final glyphs and composites one
+// window. Blood's ui.tokens keeps artwork and text readable before layout.
+priv fn shade(rgb: u32, amount: u32) -> u32 {
+    let r = ((rgb >> 16) & 255) * amount / 256
+    let g = ((rgb >> 8) & 255) * amount / 256
+    let b = (rgb & 255) * amount / 256
+    (r << 16) | (g << 8) | b
+}
+
+// The secondary label is the least contrasting ink on a hero. Keep the
+// artwork hue, reducing its brightness only until normal text meets WCAG AA.
+@export("spotty_surface")
+pub fn surface(rgb: u32) -> u32 {
+    let candidate = rgb & 0xffffff
+    let amount = 256u32
+    while amount > 0 && !ui.tokens.meets_aa(0xd9d9d9, candidate) {
+        amount -= 8
+        candidate = shade(rgb, amount)
+    }
+    candidate
+}
+
+// Select a heading size for the available space. Count user-visible clusters,
+// so e.g. a combining mark or an emoji sequence does not shrink the heading.
+@export("spotty_heading")
+pub fn heading(utf8: [u8], room: u64) -> u64 {
+    let title = std.text.from_utf8_slice(utf8) ?? return 24
+    let cells = std.num.max(1u64, ui.tokens.str_width_with(title, .Unicode))
+    let fitted = std.num.min(room, 4096u64) * 100 / (cells * 57)
+    std.num.min(96u64, std.num.max(24u64, fitted))
+}

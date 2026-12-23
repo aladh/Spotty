@@ -1,0 +1,71 @@
+test "navigation restores playlist interaction and discards a forked forward path" {
+    let w = Window { page: fresh("home") }
+    step(mut w, "open", "spotify:playlist:a")
+    assert w.page.column == "added" && w.page.reverse
+    step(mut w, "filter", "coast")
+    step(mut w, "sort", "title")
+    step(mut w, "sort", "title")
+    step(mut w, "search", "day")
+    step(mut w, "category", "Albums")
+    step(mut w, "back", "")
+    assert w.page.uri == "spotify:playlist:a" && w.page.filter == "coast"
+    assert w.page.column == "title" && w.page.reverse
+    step(mut w, "forward", "")
+    assert w.page.category == "Albums" && w.search == "day"
+    step(mut w, "search", "")
+    assert w.page.category == "All"
+    step(mut w, "back", "")
+    step(mut w, "escape", "")
+    assert w.page.filter == "" && w.page.filter_open
+    step(mut w, "escape", "")
+    assert !w.page.filter_open
+    step(mut w, "open", "liked")
+    assert w.forward.is_empty()
+}
+
+test "no-op navigation, bounded retention and full account retirement" {
+    let w = Window { page: fresh("home") }
+    step(mut w, "open", "home")
+    assert w.back.is_empty()
+    for i in 0..128u64 { step(mut w, "open", "spotify:album:$i") }
+    assert w.saved.len() == HISTORY_LIMIT && w.back.len() == HISTORY_LIMIT
+    step(mut w, "folder", "id")
+    step(mut w, "panel", "queue")
+    step(mut w, "queue_tab", "history")
+    step(mut w, "panel", "devices")
+    assert w.history && w.panel == "devices"
+    step(mut w, "reset", "")
+    assert w.saved.is_empty() && w.back.is_empty() && w.folders.is_empty()
+    assert !w.history && w.panel == "" && w.page.uri == "home"
+}
+
+test "links only navigate supported resources on the exact host" {
+    assert resource("spotify:album:aBc3") == "spotify:album:aBc3"
+    assert resource("https://open.spotify.com/intl-fr/artist/aBc3?si=a") == "spotify:artist:aBc3"
+    assert resource("https://open.spotify.com/playlist/aBc3#fragment") == "spotify:playlist:aBc3"
+    for url in ["spotify:track:abc", "spotify:album:a?b", "spotify:playlist:", "https://open.spotify.com.evil/artist/a",
+        "https://user@open.spotify.com/artist/a", "https://open.spotify.com/album/abc/x", "spotify:artist:abc:xyz",
+        "https://open.spotify.com/album/%2f", "spotify:artist:aaaaaaaaaaaaaaaaaaaaaaa"] {
+        assert resource(url).is_empty()
+    }
+}
+
+test "playback intent keeps pause available on a now unavailable track" {
+    let playing = Intent {
+        connected: true, can_start: true, playable: false, current: true, playing: true, restart: false
+    }
+    assert activation(playing) == PAUSE
+    assert activation(Intent { restart: true, ..playing }) == RESTART + DISABLED
+    assert activation(Intent { restart: true, playable: true, ..playing }) == RESTART
+    assert activation(Intent { can_start: false, ..playing }) == PAUSE + DISABLED
+    assert activation(Intent { connected: false, playing: false, playable: true, ..playing }) == PLAY + DISABLED
+    assert activation(Intent { playing: false, ..playing }) == PLAY + DISABLED
+    assert activation(Intent { current: false, playable: true, ..playing }) == PLAY
+}
+
+test "interpolated position cannot wrap or advance while paused" {
+    assert position(45, 8, 50, true) == 50
+    assert position(45, 8, 50, false) == 45
+    assert position(12, std.u64.MAX, 30, true) == 30
+    assert position(12, std.u64.MAX, 0, true) == 12
+}

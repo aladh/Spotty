@@ -7,6 +7,7 @@ source "$project_root/Scripts/embed-sparkle.sh"
 source "$project_root/Scripts/playback-xcframework.sh"
 cd "$project_root"
 automated=true
+desktop=false
 profile=false
 optimized=false
 scenario_id=""
@@ -14,6 +15,7 @@ while (( $# > 0 )); do
     case "$1" in
         --profile) profile=true ;;
         --interactive) automated=false ;;
+        --desktop) desktop=true ;;
         --optimized) optimized=true ;;
         --scenario)
             (( $# >= 2 )) || { print -u2 "--scenario requires a stable scenario ID"; exit 2; }
@@ -28,8 +30,12 @@ while (( $# > 0 )); do
     esac
     shift
 done
+if [[ "$desktop" == true && ("$automated" == true || "$profile" == true || -n "$scenario_id") ]]; then
+    print -u2 "The Rune demo supports interactive inspection. Automated reference workloads require the SwiftUI harness."
+    exit 2
+fi
 if (( $# > 1 )); then
-    print -u2 "Usage: $0 [--optimized] [--profile] [--interactive] [--scenario ID | scenario.json]"
+    print -u2 "Usage: $0 [--optimized] [--profile] [--interactive [--desktop]] [--scenario ID | scenario.json]"
     exit 2
 fi
 default_scenario="$project_root/Tests/BrowsingHarness/scenario.json"
@@ -138,6 +144,13 @@ python3 "$project_root/Scripts/browsing_provenance.py" launch "$project_root" "$
     --scratch "$scratch" --app "$app" --configuration "$configuration" \
     --automated "$automated" --profile "$profile"
 spotty_embed_sparkle "$app" "$signing_identity" --scratch-path "$scratch" --timestamp=none
+if [[ "$desktop" == true ]]; then
+    "$project_root/Desktop/build.sh" "$configuration"
+    renderer="$app/Contents/Frameworks/libspotty_desktop.dylib"
+    cp "$project_root/Desktop/target/package/$configuration/libspotty_desktop.dylib" "$renderer"
+    /usr/bin/codesign --force --options runtime --timestamp=none --sign "$signing_identity" "$renderer"
+    plutil -insert SpottyDesktopDemo -bool true "$app/Contents/Info.plist"
+fi
 /usr/bin/codesign --force --options runtime --timestamp=none --sign "$signing_identity" --entitlements "$run_root/entitlements.plist" "$app"
 /usr/bin/codesign --verify --strict "$app"
 /usr/bin/codesign --verify --strict -R '=anchor apple generic' "$app"

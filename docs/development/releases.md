@@ -16,7 +16,7 @@ publisher identity: the checksum is hosted alongside the archive.
 
 ## Package, sign, and notarize
 
-Local packages are development artifacts:
+Install the [desktop toolchains](../../Desktop/README.md#toolchains) before packaging locally.
 
 ```bash
 ./Scripts/package-app.sh --debug
@@ -58,8 +58,9 @@ Before creating an authorized `vX.Y.Z` tag:
 4. Configure `SPARKLE_PRIVATE_KEY` and back it up privately before tagging; feed generation fails
    without it. Preserve the existing key when one is configured.
 
-The [release workflow](../../.github/workflows/release.yml) checks main ancestry and CI, archives
-that accepted commit without repeating tests, computes its checksum, generates the signed appcast,
+The [release workflow](../../.github/workflows/release.yml) builds and tests the native renderer
+in a read-only job. The signing job checks main ancestry and CI, verifies the renderer revision and
+checksums, archives the accepted commit, computes its checksum, generates the signed appcast,
 and publishes the committed notes verbatim as a regular GitHub release. Only regular app releases
 should become latest. Renovate owns dependency updates.
 

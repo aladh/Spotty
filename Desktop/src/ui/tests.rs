@@ -1,0 +1,430 @@
+use super::*;
+use rune::{Env, Runtime};
+
+fn window() -> Runtime<State> {
+    let mut runtime = Runtime::new(
+        crate::demo::fixture(),
+        view,
+        (1220., 780.),
+        Env::new(true, 1.),
+    );
+    runtime.on_key = Some(key);
+    runtime.poll = Some(State::poll);
+    runtime.frame(0.);
+    runtime
+}
+
+fn press(rt: &mut Runtime<State>, target: &str) {
+    let (x, y) = rt
+        .find(target)
+        .unwrap_or_else(|| panic!("control {target} is missing"));
+    rt.pointer_move(x, y);
+    rt.frame(0.025);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.025);
+}
+
+fn type_key(rt: &mut Runtime<State>, key: Key) {
+    let event = KeyEvent {
+        key,
+        mods: Default::default(),
+    };
+    rt.key(event.clone());
+    rt.frame(0.025);
+    rt.key_up(event);
+}
+
+#[test]
+fn navigating_selecting_and_playing_are_independent() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    assert_eq!(rt.state.window.page.uri, "spotify:playlist:0");
+    assert_eq!(rt.state.order.len(), 1000);
+    assert!(!rt.state.player.playing);
+    assert!(rt.find("track-999").is_none(), "the full table was mounted");
+    press(&mut rt, "track-1");
+    assert_eq!(rt.state.selected(), ["row-1"]);
+    assert!(!rt.state.player.playing);
+    type_key(&mut rt, Key::Down);
+    assert_eq!(rt.state.selected(), ["row-2"]);
+    type_key(&mut rt, Key::Enter);
+    assert!(rt.state.player.playing);
+    assert_eq!(rt.state.player.current.as_ref().unwrap().id, "row-2");
+    press(&mut rt, "row-play-2");
+    assert!(!rt.state.player.playing);
+    press(&mut rt, "sort-added");
+    assert_eq!(rt.state.track(0).id, "row-999");
+    assert_eq!(rt.state.selected(), ["row-2"]);
+    press(&mut rt, "back");
+    assert_eq!(rt.state.window.page.uri, "home");
+    press(&mut rt, "forward");
+    assert_eq!(rt.state.selected(), ["row-2"]);
+    assert_eq!(rt.state.track(0).id, "row-999");
+}
+
+#[test]
+fn text_input_and_two_stage_escape_are_scoped() {
+    let mut rt = window();
+    press(&mut rt, &row_key("lib", "spotify:playlist:0"));
+    press(&mut rt, "show-filter");
+    type_key(&mut rt, Key::Text("Sílver".into()));
+    assert_eq!(rt.state.order.len(), 21);
+    type_key(&mut rt, Key::Escape);
+    assert_eq!(rt.state.order.len(), 1000);
+    assert!(rt.state.window.page.filter_open);
+    type_key(&mut rt, Key::Escape);
+    assert!(!rt.state.window.page.filter_open);
+    press(&mut rt, "search");
+    type_key(&mut rt, Key::Text("coast".into()));
+    assert_eq!(rt.state.window.page.uri, "search");
+    assert_eq!(rt.state.window.search, "coast");
+    type_key(&mut rt, Key::Text(" ".into()));
+    assert!(!rt.state.player.playing);
+    press(&mut rt, "category-Albums");
+    assert_eq!(rt.state.window.page.category, "Albums");
+    press(&mut rt, "clear-search");
+    assert_eq!(rt.state.window.page.category, "All");
+    assert_eq!(rt.state.window.search, "");
+}
+
+#[test]
+fn seek_commits_on_release_and_rejects_a_replaced_track() {
+    let mut rt = window();
+    let (x, y) = rt.find("progress").unwrap();
+    rt.pointer_down(x, y);
+    rt.frame(0.02);
+    assert_eq!(rt.state.timeline.sample.position, 0.);
+    assert!((rt.state.position() - 90.).abs() < 1.);
+    rt.pointer_up(x, y);
+    rt.frame(0.02);
+    assert!((rt.state.timeline.sample.position - 90.).abs() < 1.);
+    rt.pointer_down(x + 10., y);
+    rt.frame(0.05);
+    rt.update(|s, _| s.command(Command::Next));
+    rt.frame(0.02);
+    rt.pointer_up(x + 30., y);
+    rt.frame(0.05);
+    assert_eq!(rt.state.timeline.sample.position, 0.);
+    assert!(rt.state.timeline.seek.is_none());
+}
+
+#[test]
+fn compact_header_uses_the_same_play_target() {
+    let mut rt = window();
+    press(&mut rt, &row_key("lib", "spotify:playlist:0"));
+    rt.update(|_, tx| tx.scroll_to_instant("catalog", 0., 1000.));
+    for _ in 0..3 {
+        rt.frame(0.02);
+    }
+    assert!(rt.find("compact-play").is_some());
+    press(&mut rt, "compact-play");
+    assert!(rt.state.player.playing);
+    rt.update(|_, tx| tx.scroll_to_instant("catalog", 0., 0.));
+    for _ in 0..3 {
+        rt.frame(0.02);
+    }
+    assert!(rt.find("compact-play").is_none());
+    press(&mut rt, "detail-play");
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn switching_inspectors_retains_history_and_queue_selection_without_transfer() {
+    let mut rt = window();
+    press(&mut rt, "queue");
+    press(&mut rt, &row_key("queued", "row-1"));
+    assert!(rt.state.removable);
+    assert!(!rt.state.player.playing);
+    press(&mut rt, "tab-history");
+    press(&mut rt, &row_key("played", "row-10"));
+    type_key(&mut rt, Key::Delete);
+    assert_eq!(rt.state.panel.queue.len(), 25);
+    press(&mut rt, "devices");
+    assert_eq!(rt.state.player.remote.as_deref(), Some("Living Room"));
+    press(&mut rt, "queue");
+    assert!(rt.state.window.history);
+    assert!(rt.state.history_selection.ids.contains("row-10"));
+    press(&mut rt, "tab-upcoming");
+    assert_eq!(rt.state.queue_selected(), ["row-1"]);
+    press(&mut rt, &row_key("queued", "row-1"));
+    assert!(rt.state.removable);
+    type_key(&mut rt, Key::Delete);
+    assert_eq!(rt.state.panel.queue.len(), 24);
+    assert_eq!(rt.state.panel.queue[0].id, "row-2");
+    press(&mut rt, "devices");
+    press(&mut rt, "device-0");
+    assert!(rt.state.player.remote.is_none());
+    assert_eq!(rt.state.window.panel, "devices");
+}
+
+#[test]
+fn release_list_requests_visible_albums_and_keeps_its_route() {
+    let mut rt = window();
+    rt.update(|s, _| s.navigate("open", "discography:spotify:artist:0"));
+    for _ in 0..5 {
+        rt.frame(0.025);
+    }
+    let s = &rt.state;
+    assert_eq!(s.releases.len(), 10);
+    assert!(s.albums.contains_key("spotify:album:0"));
+    assert!(s.albums.len() < s.releases.len());
+    let before = s.albums.len();
+    press(&mut rt, "release-layout");
+    assert!(rt.state.window.page.grid);
+    assert_eq!(rt.state.albums.len(), before);
+    press(&mut rt, "release-0-open");
+    assert_eq!(rt.state.window.page.uri, "spotify:album:0");
+    assert!(!rt.state.player.playing);
+    press(&mut rt, "back");
+    assert!(rt.state.window.page.grid);
+}
+
+#[test]
+fn signout_retires_controls_history_and_cached_metadata() {
+    let mut rt = window();
+    press(&mut rt, "quick-1-open");
+    let prev = rt.state.stamp();
+    rt.update(|s, _| s.command(Command::Logout));
+    rt.frame(0.025);
+    assert!(!rt.state.current(prev));
+    assert!(rt.state.window.back.is_empty());
+    assert!(rt.state.catalog.tracks.is_empty());
+    assert!(rt.find("detail-play").is_none());
+    press(&mut rt, "connect");
+    assert!(rt.state.session.connected);
+    assert_eq!(rt.state.window.page.uri, "home");
+    assert!(!rt.state.player.playing);
+}
+
+fn settle(rt: &mut Runtime<State>) {
+    for _ in 0..16 {
+        rt.frame(1. / 30.);
+    }
+}
+
+#[test]
+fn playlist_history_restores_virtual_viewport_and_selection() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    rt.update(|_, tx| tx.scroll_to_instant("catalog", 0., 2300.));
+    settle(&mut rt);
+    assert!(rt.state.interaction.scroll > 2200.);
+    let offset = rt.state.interaction.scroll;
+    press(&mut rt, "home");
+    settle(&mut rt);
+    press(&mut rt, "back");
+    settle(&mut rt);
+    assert_eq!(rt.state.selected(), ["row-1"]);
+    assert!(rt.find("compact-play").is_some());
+    assert!(rt.find("track-38").is_some());
+    assert!((rt.state.interaction.scroll - offset).abs() < 1.);
+}
+
+#[test]
+fn end_home_and_range_selection_cross_virtual_pages() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    type_key(&mut rt, Key::End);
+    settle(&mut rt);
+    assert_eq!(rt.state.selected(), ["row-999"]);
+    assert_eq!(focused(&mut rt), Some(row_key("row", "row-999")));
+    assert!(rt.find("track-999").is_some());
+    type_key(&mut rt, Key::Home);
+    settle(&mut rt);
+    assert_eq!(rt.state.selected(), ["row-0"]);
+    assert!(rt.find("track-0").is_some());
+    type_key(&mut rt, Key::Command('a'));
+    assert_eq!(rt.state.selected().len(), 1000);
+    type_key(&mut rt, Key::Enter);
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn player_artwork_and_artist_links_only_navigate() {
+    let mut rt = window();
+    press(&mut rt, "now-artwork");
+    assert_eq!(rt.state.window.page.uri, "spotify:album:0");
+    press(&mut rt, "back");
+    rt.pointer_move(116., 735.);
+    rt.frame(0.02);
+    rt.pointer_down(116., 735.);
+    rt.pointer_up(116., 735.);
+    rt.frame(0.02);
+    assert_eq!(rt.state.window.page.uri, "spotify:artist:0");
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn subtitle_link_opens_artist_without_acting_on_the_row() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    let (_, y) = rt.find("track-1").unwrap();
+    rt.pointer_move(383., y + 10.);
+    rt.frame(0.02);
+    rt.pointer_down(383., y + 10.);
+    rt.pointer_up(383., y + 10.);
+    rt.frame(0.02);
+    assert_eq!(rt.state.window.page.uri, "spotify:artist:1");
+    assert!(!rt.state.player.playing);
+    press(&mut rt, "back");
+    assert!(rt.state.selected().is_empty());
+}
+
+#[test]
+fn timeline_ticks_update_playhead_and_stop_at_the_confirmed_duration() {
+    let mut rt = window();
+    press(&mut rt, "toggle");
+    assert!(rt.state.player.playing);
+    for _ in 0..9 {
+        rt.frame(0.25);
+    }
+    assert!(rt.state.position() > 1.);
+    assert!(rt.state.timeline.display.fraction.get() > 0.);
+    assert_ne!(&*rt.state.timeline.display.elapsed.get(), "0:00");
+    let token = rt.state.player.token;
+    rt.update(|s, _| {
+        s.timeline.sample.position = 179.75;
+        s.timeline.received = s.clock;
+    });
+    for _ in 0..5 {
+        rt.frame(0.25);
+    }
+    assert_eq!(rt.state.position(), 180.);
+    assert_eq!(rt.state.player.token, token);
+}
+
+#[test]
+fn row_activation_is_independent_of_plain_space_and_text_entry() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    type_key(&mut rt, Key::Text(" ".into()));
+    assert!(rt.state.player.playing);
+    assert_eq!(rt.state.player.current.as_ref().unwrap().id, "row-0");
+    press(&mut rt, "show-filter");
+    type_key(&mut rt, Key::Text(" ".into()));
+    assert!(rt.state.player.playing);
+}
+
+#[test]
+fn folder_return_and_disclosure_keep_library_navigation_independent() {
+    let mut rt = window();
+    press(&mut rt, &row_key("lib", "spotify:playlist:0"));
+    for _ in 0..20 {
+        type_key(&mut rt, Key::Down);
+    }
+    assert_eq!(rt.state.library_focus.as_deref(), Some("folder-0"));
+    assert!(rt.state.window.folders.is_empty());
+    let previous = rt.state.window.page.uri.clone();
+    type_key(&mut rt, Key::Enter);
+    assert_eq!(rt.state.window.folders, ["folder-0"]);
+    assert_eq!(&rt.state.library_rows[20].caption, "4 playlists");
+    press(&mut rt, &row_key("disclose", "folder-0"));
+    assert!(rt.state.window.folders.is_empty());
+    assert_eq!(rt.state.window.page.uri, previous);
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn space_on_a_focused_play_button_activates_the_button_once() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-2");
+    rt.update(|_, tx| tx.focus("row-play-2", true));
+    rt.frame(0.025);
+    type_key(&mut rt, Key::Text(" ".into()));
+    rt.frame(0.025);
+    assert!(rt.state.player.playing);
+    assert_eq!(rt.state.player.current.as_ref().unwrap().id, "row-2");
+    assert_eq!(rt.state.timeline.sample.position, 0.);
+}
+
+fn tab_key(rt: &mut Runtime<State>, backwards: bool) {
+    let event = KeyEvent {
+        key: Key::Tab,
+        mods: rune::Mods {
+            shift: backwards,
+            ..Default::default()
+        },
+    };
+    rt.key(event.clone());
+    rt.frame(0.025);
+    rt.key_up(event);
+    rt.frame(0.025);
+}
+
+fn focused(rt: &mut Runtime<State>) -> Option<String> {
+    let mut key = None;
+    rt.update(|_, tx| {
+        key = tx.focused().map(String::from);
+        tx.live_only();
+    });
+    key
+}
+
+fn test_row_focus(rt: &mut Runtime<State>, key: &str, play: &str) {
+    assert_eq!(focused(rt).as_deref(), Some(key));
+    tab_key(rt, false);
+    assert_eq!(focused(rt).as_deref(), Some(play));
+    tab_key(rt, true);
+    assert_eq!(focused(rt).as_deref(), Some(key));
+    tab_key(rt, false);
+    tab_key(rt, false);
+    assert!(
+        focused(rt)
+            .as_ref()
+            .is_some_and(|k| !k.starts_with(&key[..key.find('-').unwrap() + 1])),
+        "focus stuck in list: {:?}",
+        focused(rt)
+    );
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn tab_moves_between_the_active_library_row_and_its_artwork() {
+    let mut rt = window();
+    let key = row_key("lib", "spotify:playlist:1");
+    press(&mut rt, &key);
+    test_row_focus(&mut rt, &key, &format!("{key}-play"));
+}
+
+#[test]
+fn tab_moves_between_the_active_track_and_its_number() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-2");
+    test_row_focus(&mut rt, &row_key("row", "row-2"), "row-play-2");
+}
+
+#[test]
+fn tab_moves_between_the_active_queue_row_and_its_artwork() {
+    let mut rt = window();
+    press(&mut rt, "queue");
+    let key = row_key("queued", "row-2");
+    press(&mut rt, &key);
+    test_row_focus(&mut rt, &key, &format!("{key}-play"));
+}
+
+#[test]
+fn queue_keyboard_scrolls_across_manual_context_and_recommended_sections() {
+    let mut rt = window();
+    press(&mut rt, "queue");
+    press(&mut rt, &row_key("queued", "row-1"));
+    type_key(&mut rt, Key::End);
+    for _ in 0..20 {
+        rt.frame(0.05);
+    }
+    assert_eq!(rt.state.queue_selected(), ["row-25"]);
+    assert_eq!(focused(&mut rt), Some(row_key("queued", "row-25")));
+    let (_, y) = rt
+        .find(&row_key("queued", "row-25"))
+        .expect("last track mounted");
+    assert!((110.0..675.0).contains(&y), "last track at {y}");
+    type_key(&mut rt, Key::Up);
+    assert_eq!(rt.state.queue_selected(), ["row-24"]);
+    type_key(&mut rt, Key::Home);
+    assert_eq!(rt.state.queue_selected(), ["current"]);
+}

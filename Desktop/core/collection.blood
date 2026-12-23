@@ -1,0 +1,87 @@
+// One index per source occurrence. Text is normalized once at catalog
+// publication. A filter or sort never mutates the source collection, even
+// when the same song appears twice. Offsets are into packed UTF-8 bytes.
+@repr(C) @derive(Copy)
+pub struct Row {
+    pub title: u64
+    pub artist: u64
+    pub album: u64
+    pub end: u64
+    pub added: i64
+    pub millis: u64
+    pub plays: u64
+}
+
+priv fn valid(r: Row, size: u64) -> bool {
+    r.title <= r.artist && r.artist <= r.album && r.album <= r.end && r.end <= size
+}
+
+priv fn matches(r: Row, keys: [u8], q: [u8]) -> bool {
+    q.len() == 0 ||
+        std.bytes.find(keys, r.title, r.artist, q) < r.artist ||
+        std.bytes.find(keys, r.artist, r.album, q) < r.album ||
+        std.bytes.find(keys, r.album, r.end, q) < r.end
+}
+
+priv fn compare(a: Row, b: Row, keys: [u8], column: u64) -> Ordering {
+    match column {
+        1 => std.bytes.cmp(keys[a.title..a.artist], keys[b.title..b.artist])
+        2 => std.bytes.cmp(keys[a.artist..a.album], keys[b.artist..b.album])
+        3 => std.bytes.cmp(keys[a.album..a.end], keys[b.album..b.end])
+        4 => std.Ord.cmp(a.added, b.added)
+        5 => std.Ord.cmp(a.millis, b.millis)
+        6 => std.Ord.cmp(a.plays, b.plays)
+        _ => .Equal
+    }
+}
+
+@export("spotty_project")
+pub fn project(rows: [Row], keys: [u8], q: [u8], column: u64, reverse: bool, mut indexes: [u64]) -> u64 {
+    if rows.len() > indexes.len() || column > 6 { return std.u64.MAX }
+    let result = Vec.with_capacity<u64>(rows.len())
+    for i in 0..rows.len() {
+        if !valid(rows[i], keys.len()) { return std.u64.MAX }
+        if matches(rows[i], keys, q) { result.push(i) }
+    }
+    if column != 0 || reverse {
+        result.sort_by { i, j =>
+            let order = if column == 0 { std.Ord.cmp(i, j) } else {
+                compare(rows[i], rows[j], keys, column)
+            }
+            match order {
+                .Equal => std.Ord.cmp(i, j)
+                .Less => if reverse { Ordering.Greater } else { Ordering.Less }
+                .Greater => if reverse { Ordering.Less } else { Ordering.Greater }
+            }
+        }
+    }
+    for i in 0..result.len() { indexes[i] = result[i] }
+    result.len()
+}
+
+@repr(C) @derive(Copy)
+pub struct Modifiers {
+    pub toggle: bool = false
+    pub extend: bool = false
+    pub menu: bool = false
+}
+
+// Selection lives in visible occurrence order. Return a stable range anchor,
+// never a track URI. The host resolves it to an occurrence before the next edit.
+@export("spotty_select")
+pub fn select(mut flags: [u8], index: u64, anchor: u64, mods: Modifiers) -> u64 {
+    if index >= flags.len() { return std.u64.MAX }
+    if mods.menu && flags[index] != 0 { return anchor }
+    let start = if mods.extend && anchor < flags.len() { anchor } else { index }
+    if !mods.toggle || mods.menu {
+        for bit in mut flags { bit = 0 }
+    }
+    if mods.toggle && !mods.extend && !mods.menu {
+        flags[index] = if flags[index] == 0 { 1 } else { 0 }
+    } else {
+        for i in std.num.min(start, index)..=std.num.max(start, index) {
+            flags[i] = 1
+        }
+    }
+    start
+}

@@ -16,7 +16,7 @@ Use focused checks, then relevant gates. Documentation-only edits need no build.
 | `test --target SpottyEngineAdapterTests` | Snapshot decoding, event delivery, reconnect |
 | `test --target SpottySessionRuntimeTests` | Headless runtime without desktop dependencies |
 | `domain --filter PlaybackReducer` | Domain-only tests, without app or engine dependencies |
-| `swift` | Swift, ABI, compiler boundaries, packaging, and synthetic helpers; no Rust needed |
+| `swift` | Swift, ABI, compiler boundaries and helper tests |
 | `rust` | Compiled Rust, headers, and playback/harness helpers |
 | `harness` | Synthetic browsing, measurement, and trace helper scripts |
 | `source` | Source, topology, documentation, and script policies |
@@ -122,8 +122,8 @@ they do not run the verification gates.
 
 ## Synthetic browsing
 
-Use `./script/build_and_run.sh --demo` for interactive fixtures or `./Scripts/browse-synthetic.sh`
-for an automated workload. Both use the separately signed, network-denied Demo under
+Use `./script/build_and_run.sh --demo` for [Rune](../../Desktop/README.md) or `./Scripts/browse-synthetic.sh`
+for reference workloads. Both use the signed, network-denied Demo under
 [standing authorization](../product/safe-testing.md#spotty-demo-standing-authorization).
 Close the Demo when finished. Follow [synthetic acceptance](synthetic-acceptance.md) for scenario
 selection, fault injection, evidence, and Accessibility smoke checks; follow the

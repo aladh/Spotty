@@ -1,0 +1,32 @@
+// A new account gets a fresh window. A catalog request owns the controls
+// within that window until navigation or a session revision retires them.
+// Player generations change independently on track, engine and route changes.
+@repr(C) @derive(Copy)
+pub struct Stamp {
+    pub account: u64
+    pub revision: u64
+    pub player: u64
+    pub request: u64
+}
+
+priv fn target(s: Stamp) -> ui.authority.Target {
+    ui.authority.Target {
+        owner: ui.authority.Owner { key: s.request, gen: s.revision }
+        window: s.account
+        epoch: s.player
+        action: 1
+    }
+}
+
+// Use Blood UI's input authority without installing a second event loop.
+// A right is checked at dispatch, including on pointer-up or menu completion.
+@export("spotty_admit")
+pub fn admit(displayed: Stamp, live: Stamp, enabled: bool) -> bool {
+    let pick = ui.authority.Pick {
+        stamp: ui.authority.Stamp { window: displayed.account, rev: displayed.revision }
+        target: target(displayed)
+    }
+    let right = ui.authority.Right { target: target(live), enabled }
+    let .Some(_) = ui.authority.check_right(pick, .Some(right)) else { return false }
+    true
+}

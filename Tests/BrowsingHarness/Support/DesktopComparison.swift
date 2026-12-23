@@ -4,7 +4,7 @@ import SwiftUI
 @testable import SpottyCore
 @testable import SpottySessionRuntime
 
-/// The two executables share their build, synthetic ports, payloads, timing
+/// The two launches share their signed executable, synthetic ports, payloads, timing
 /// and measurements. Only the selected scene loads the renderer. The separate
 /// bundle has no entitlement to contact Spotify, including over loopback.
 @MainActor
@@ -27,17 +27,23 @@ final class DesktopComparison {
         player = PlaybackStore(environment: world.environment, feedback: feedback)
     }
 
+    private static func stage(_ message: String) {
+        FileHandle.standardError.write(Data("Scene comparison: \(message)\n".utf8))
+    }
+
     static func run() throws {
+        stage("checking isolation")
         try BrowsingRun.verifyNetworkSandbox()
-        guard let renderer = Bundle.main.object(forInfoDictionaryKey: "SpottySceneComparison") as? String else {
-            throw BrowsingFailure.invalidScenario
-        }
+        guard CommandLine.arguments.count == 2 else { throw BrowsingFailure.invalidScenario }
+        let renderer = CommandLine.arguments[1]
+        stage("generating fixtures")
         let artwork = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         // Covers partial fixture creation, loader failure and a returning event loop.
         defer { try? FileManager.default.removeItem(at: artwork) }
         let comparison = try DesktopComparison(artwork: artwork)
         instance = comparison
         NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        stage("starting scene")
         switch renderer {
         case "swiftui":
             comparison.start(renderer)
@@ -68,6 +74,7 @@ final class DesktopComparison {
     private func start(_ renderer: String) {
         Task {
             do {
+                Self.stage("waiting for a visible window and Home content")
                 let window = try await ready()
                 let input = Task.detached(priority: .userInitiated) { [playback = world.playback] in
                     let clock = ContinuousClock()
@@ -83,9 +90,15 @@ final class DesktopComparison {
                 guard player.canTogglePlayback else { throw BrowsingFailure.checkpoint("comparison.toggle") }
                 player.togglePlayback()
                 try await measure(renderer, window: window, playing: true)
-                // AppKit can exit directly without unwinding the main stack.
+                // This is a finite synthetic process. Finish the service drain
+                // directly. AppKit's terminateLater would run a nested event
+                // loop inside the very MainActor task needed for shutdown.
+                Self.stage("draining synthetic playback")
+                input.cancel()
+                await player.shutdownForTermination()
                 try FileManager.default.removeItem(at: artwork)
-                NSApplication.shared.terminate(nil)
+                Self.stage("complete")
+                exit(EXIT_SUCCESS)
             } catch {
                 try? FileManager.default.removeItem(at: artwork)
                 FileHandle.standardError.write(Data("Synthetic comparison failed: \(error)\n".utf8))
@@ -110,6 +123,7 @@ final class DesktopComparison {
     }
 
     private func measure(_ renderer: String, window: NSWindow, playing: Bool) async throws {
+        Self.stage(playing ? "measuring playing" : "measuring paused")
         // Allow the change to settle, then report the deltas of monotonic CPU
         // counters and memory samples for ten seconds of the same scene.
         try await ContinuousClock().sleep(for: .seconds(3))

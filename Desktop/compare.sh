@@ -31,8 +31,8 @@ cp "$bin/SpottyBrowsingHarness" "$app/Contents/MacOS/SceneComparison"
 cp -R "$bin/Spotty_SpottyBrowsingSupport.bundle" "$app/Contents/Resources/"
 cp Tests/BrowsingHarness/demo.json "$app/Contents/Resources/scenario.json"
 spotty_embed_sparkle "$app" "$identity" --scratch-path "$work/build" --timestamp=none
-for renderer in swiftui rune; do
-    python3 - "$out" "$app" "$renderer" "$identity" <<'PY'
+# A single code signature keeps the sandbox identity stable for both launches.
+python3 - "$out" "$app" "$identity" <<'PY'
 from pathlib import Path
 import plistlib
 import sys
@@ -42,26 +42,25 @@ out, app = map(Path, sys.argv[1:3])
     "CFBundleIdentifier": "dev.spotty.scene-comparison",
     "CFBundleExecutable": "SceneComparison", "CFBundlePackageType": "APPL",
     "CFBundleName": "Scene Comparison", "LSMinimumSystemVersion": "27.0",
-    "NSPrincipalClass": "NSApplication", "SpottySceneComparison": sys.argv[3],
+    "NSPrincipalClass": "NSApplication",
 }))
 entitlements = {"com.apple.security.app-sandbox": True}
-if sys.argv[4] == "-":
+if sys.argv[3] == "-":
     # The CI identity has no Apple team. Apply the same hardened-runtime
     # exception as the ad-hoc package so dyld can load embedded libraries.
     entitlements.update(plistlib.loads(Path("Packaging/AdHoc.entitlements").read_bytes()))
 (out / "entitlements.plist").write_bytes(plistlib.dumps(entitlements))
 PY
-    if [[ "$renderer" == rune ]]; then
-        lib="$app/Contents/Frameworks/libspotty_desktop.dylib"
-        cp Desktop/target/package/release/libspotty_desktop.dylib "$lib"
-        codesign --force --options runtime --timestamp=none --sign "$identity" "$lib"
-    fi
-    codesign --force --options runtime --timestamp=none --sign "$identity" \
-        --entitlements "$out/entitlements.plist" "$app"
-    codesign --verify --deep --strict "$app"
-    if [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
-        codesign --verify --strict -R '=anchor apple generic' "$app"
-    fi
+lib="$app/Contents/Frameworks/libspotty_desktop.dylib"
+cp Desktop/target/package/release/libspotty_desktop.dylib "$lib"
+codesign --force --options runtime --timestamp=none --sign "$identity" "$lib"
+codesign --force --options runtime --timestamp=none --sign "$identity" \
+    --entitlements "$out/entitlements.plist" "$app"
+codesign --verify --deep --strict "$app"
+if [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
+    codesign --verify --strict -R '=anchor apple generic' "$app"
+fi
+for renderer in swiftui rune; do
     python3 Desktop/compare.py "$app" "$renderer" "$out"
 done
 cp "$out/summary.json" "$out/publish.json"

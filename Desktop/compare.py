@@ -14,8 +14,12 @@ if app != root / "SceneComparison.app" or renderer not in ("swiftui", "rune"):
 # every complete sample and partial line that the comparison process emitted.
 raw = root / f"{renderer}.stdout"
 errors = root / f"{renderer}.log"
-with raw.open("wb") as stdout, errors.open("wb") as stderr:
-    completed = subprocess.run([executable], stdout=stdout, stderr=stderr, timeout=90)
+try:
+    with raw.open("wb") as stdout, errors.open("wb") as stderr:
+        completed = subprocess.run([executable, renderer], stdout=stdout, stderr=stderr, timeout=90)
+except subprocess.TimeoutExpired:
+    print(errors.read_text(errors="replace")[-2000:], file=sys.stderr)
+    raise
 if completed.returncode:
     print(errors.read_text(errors="replace")[-2000:], file=sys.stderr)
     raise SystemExit(f"{renderer} comparison exited with {completed.returncode}")

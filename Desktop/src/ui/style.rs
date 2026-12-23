@@ -74,7 +74,18 @@ pub fn hit(control: El, name: impl Into<String>, enabled: bool) -> El {
     if enabled {
         button.cursor(Cursor::Pointer).press_brightness(0.78)
     } else {
+        button.no_focus_ring()
+    }
+}
+
+// Only the selected row's control is a Tab stop. Rune lets a non-focusable
+// descendant draw its ancestor's ring, which would mark two controls at once.
+pub fn row_button(control: El, name: impl Into<String>, enabled: bool, tab: bool) -> El {
+    let button = hit(control, name, enabled).focus_group_item(false);
+    if tab {
         button
+    } else {
+        button.focusable(false).no_focus_ring()
     }
 }
 

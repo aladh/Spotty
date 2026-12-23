@@ -376,7 +376,7 @@ impl Table {
             cell
         };
         let verb = if plan.pause { "Pause" } else { "Play" };
-        base = hit(
+        base = row_button(
             base.key(format!("row-play-{i}")),
             format!(
                 "{verb} {}. {}{}",
@@ -385,9 +385,8 @@ impl Table {
                 if unavailable { ", Unavailable" } else { "" }
             ),
             plan.enabled,
+            chosen && s.interaction.selection.ids.len() == 1,
         )
-        .focusable(plan.enabled && chosen && s.interaction.selection.ids.len() == 1)
-        .focus_group_item(false)
         .on_press(move |s: &mut State| {
             if valid(s) && plan.enabled {
                 s.activate_row(i, false);

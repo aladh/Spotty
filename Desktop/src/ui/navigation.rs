@@ -389,11 +389,9 @@ fn library_row(s: &State, i: usize, focused: bool) -> El {
             gray(),
         ));
         line = line.expanded(opened).child(
-            hit(disclosure, name, true)
+            row_button(disclosure, name, true, chosen)
                 .key(row_key("disclose", &entry.id))
                 .expanded(opened)
-                .focusable(chosen)
-                .focus_group_item(false)
                 .on_press(move |s: &mut State| {
                     if valid(s) {
                         choose(s, i, true);
@@ -435,7 +433,7 @@ fn artwork_action(s: &State, item: &Item, size: f32, tab: bool, key: String) -> 
             20.,
             Color::WHITE,
         ));
-    hit(
+    row_button(
         base.key(format!("{key}-play"))
             .child(overlay.group_focus_within(key).group_opacity(0., 1.)),
         format!(
@@ -444,9 +442,8 @@ fn artwork_action(s: &State, item: &Item, size: f32, tab: bool, key: String) -> 
             item.title
         ),
         plan.enabled,
+        tab,
     )
-    .focusable(tab && plan.enabled)
-    .focus_group_item(false)
     .on_press(move |s: &mut State| {
         if s.current(stamp) && s.activation(&item.uri, true, false).enabled {
             s.command(Command::Activate { item: item.clone() });

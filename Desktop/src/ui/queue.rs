@@ -204,14 +204,13 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
         ))
         .group_focus_within(key.clone())
         .group_opacity(0., 1.);
-    let cover = hit(
+    let cover = row_button(
         s.image(t.artwork.as_deref(), 48., 48., 4.).child(overlay),
         format!("{verb} {}", t.title),
         enabled,
+        chosen && selection.ids.len() == 1,
     )
     .key(format!("{key}-play"))
-    .focusable(enabled && chosen && selection.ids.len() == 1)
-    .focus_group_item(false)
     .on_press(move |s: &mut State| {
         if valid(s) && enabled {
             activate(s, &play);

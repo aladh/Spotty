@@ -415,12 +415,19 @@ fn focused(rt: &mut Runtime<State>) -> Option<String> {
     key
 }
 
+fn has_ring(rt: &Runtime<State>, key: &str) -> bool {
+    let node = rt.core().find_named_node(key, |_| true).unwrap();
+    rt.core().node_focus_ring(node, None).is_some()
+}
+
 fn test_row_focus(rt: &mut Runtime<State>, key: &str, play: &str) {
     assert_eq!(focused(rt).as_deref(), Some(key));
     tab_key(rt, false);
     assert_eq!(focused(rt).as_deref(), Some(play));
+    assert!(has_ring(rt, play) && !has_ring(rt, key));
     tab_key(rt, true);
     assert_eq!(focused(rt).as_deref(), Some(key));
+    assert!(has_ring(rt, key) && !has_ring(rt, play));
     tab_key(rt, false);
     tab_key(rt, false);
     assert!(
@@ -430,6 +437,29 @@ fn test_row_focus(rt: &mut Runtime<State>, key: &str, play: &str) {
         "focus stuck in list: {:?}",
         focused(rt)
     );
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
+fn range_selection_paints_one_focus_ring_and_skips_the_play_button() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    let event = KeyEvent {
+        key: Key::Down,
+        mods: rune::Mods {
+            shift: true,
+            ..Default::default()
+        },
+    };
+    rt.key(event.clone());
+    rt.frame(0.025);
+    rt.key_up(event);
+    assert_eq!(rt.state.selected(), ["row-1", "row-2"]);
+    assert!(has_ring(&rt, &row_key("row", "row-2")));
+    assert!(!has_ring(&rt, "row-play-2"));
+    tab_key(&mut rt, false);
+    assert_ne!(focused(&mut rt).as_deref(), Some("row-play-2"));
     assert!(!rt.state.player.playing);
 }
 

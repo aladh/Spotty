@@ -136,6 +136,7 @@ fn cancelling_a_drag_discards_the_preview() {
 fn revoking_seek_permission_discards_a_drag_on_the_same_track() {
     use crate::model::{Event, Message, Player};
     let mut rt = window();
+    let current = rt.state.player.current.as_ref().unwrap().uri.clone();
     let (x, y) = rt.find("progress").unwrap();
     rt.pointer_down(x, y);
     rt.frame(0.02);
@@ -143,6 +144,8 @@ fn revoking_seek_permission_discards_a_drag_on_the_same_track() {
     rt.update(|s, _| {
         let player = Player {
             token: s.player.token,
+            current: s.player.current.clone(),
+            context: s.player.context.clone(),
             can_seek: false,
             pending: true,
             ..Default::default()
@@ -152,6 +155,7 @@ fn revoking_seek_permission_discards_a_drag_on_the_same_track() {
             event: Event::Player(Box::new(player)),
         });
     });
+    assert_eq!(rt.state.player.current.as_ref().unwrap().uri, current);
     assert!(rt.state.timeline.seek.is_none());
     assert_eq!(rt.state.position(), 0.);
     rt.pointer_up(x, y);
@@ -576,6 +580,38 @@ fn discography_allocates_every_loaded_song_before_the_next_header() {
 }
 
 #[test]
+fn pending_playback_keeps_unavailable_rows_disabled_across_views() {
+    let mut rt = window();
+    rt.update(|s, _| s.navigate("open", "discography:spotify:artist:0"));
+    settle(&mut rt);
+    let first = rt.state.releases[0].uri.clone();
+    let blocked = rt.state.albums[&first].tracks[1].clone();
+    rt.update(|s, _| {
+        s.player.pending = true;
+        s.player.can_start = false;
+        s.albums
+            .get_mut(&first)
+            .unwrap()
+            .unavailable
+            .insert(blocked.uri.clone());
+    });
+    settle(&mut rt);
+    let s = &rt.state;
+    let plan = s.activation(&blocked.uri, false, false);
+    assert!(table::hover_action(plan, s.player.pending, true).is_none());
+    assert!(table::hover_action(plan, s.player.pending, false).is_some());
+    let name = format!("Play {}, Unavailable", blocked.title);
+    assert!(
+        rt.accessibility_tree()
+            .nodes
+            .iter()
+            .any(|(_, node)| { node.label() == Some(name.as_str()) && node.is_disabled() })
+    );
+    press(&mut rt, &format!("{}-1-play", row_key("release", &first)));
+    assert!(!rt.state.player.playing);
+}
+
+#[test]
 fn follower_count_alone_can_open_artist_about() {
     let mut rt = window();
     rt.update(|s, _| {
@@ -693,6 +729,19 @@ fn resize_song_columns_by_pointer_and_keyboard_without_sorting() {
     type_key(&mut rt, Key::Home);
     settle(&mut rt);
     assert_eq!(rt.find("resize-0").unwrap().0, x);
+    for (edges, divider) in [([100, 300], "resize-0"), ([850, 900], "resize-1")] {
+        rt.update(|s, tx| {
+            s.interaction.song_edges = Some(edges);
+            tx.focus(divider, true);
+        });
+        settle(&mut rt);
+        type_key(&mut rt, Key::Home);
+        settle(&mut rt);
+        assert_eq!(rt.state.interaction.song_edges, None);
+        // The positions animate. Check the rendered centers to subpixel accuracy.
+        assert!((rt.find("resize-0").unwrap().0 - x).abs() < 0.25);
+        assert!((rt.find("resize-1").unwrap().0 - other).abs() < 0.25);
+    }
     assert_eq!(rt.state.order, order);
 }
 

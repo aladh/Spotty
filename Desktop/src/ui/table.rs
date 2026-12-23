@@ -1,6 +1,6 @@
 use super::{actions, icons::*, style::*};
 use crate::{
-    core::{folded, song_columns},
+    core::{Activation, folded, song_columns},
     model::{Item, Track},
     state::State,
 };
@@ -34,6 +34,40 @@ pub struct Table {
 }
 
 const DEFAULT_EDGES: [u32; 2] = [500, 750];
+
+/// Keep the current glyph during a transport transition without suggesting
+/// that unrelated unavailable tracks can start.
+pub(super) fn hover_action(
+    plan: Activation,
+    pending: bool,
+    unavailable: bool,
+) -> Option<Activation> {
+    (plan.enabled || (pending && !unavailable)).then_some(plan)
+}
+
+pub(super) fn ordinal(
+    i: usize,
+    width: f32,
+    playing: bool,
+    color: Color,
+    hover: Option<Activation>,
+) -> El {
+    let number = if playing {
+        glyph(&SPEAKER, 16., color)
+    } else {
+        label((i + 1).to_string(), 15., 450., color)
+    };
+    let cell = el().size(width, 40.).center();
+    if let Some(action) = hover {
+        cell.child(number.group_opacity(1., 0.)).child(
+            glyph(if action.pause { &PAUSE } else { &PLAY }, 16., Color::WHITE)
+                .absolute((width - 16.) / 2., 12.)
+                .group_opacity(0., 1.),
+        )
+    } else {
+        cell.child(number)
+    }
+}
 
 impl Table {
     pub fn new(s: &State, kind: Kind, w: f32) -> Self {
@@ -208,7 +242,14 @@ impl Table {
                 let target = match ev.key {
                     Key::Right | Key::Up => start + step,
                     Key::Left | Key::Down => start - step,
-                    Key::Home => DEFAULT_EDGES[i] as f32,
+                    Key::Home => {
+                        // A single edge can no longer reach its default when
+                        // the other has moved past it. Restore the pair.
+                        if s.request == request {
+                            s.interaction.song_edges = None;
+                        }
+                        return true;
+                    }
                     _ => return false,
                 };
                 adjust(s, target);
@@ -343,14 +384,15 @@ impl Table {
         });
         let preview = self.kind == Kind::Preview;
         let plan = s.activation(&t.uri, !unavailable, false);
-        let mut icon = glyph(if plan.pause { &PAUSE } else { &PLAY }, 16., Color::WHITE);
+        let on_hover = hover_action(plan, s.player.pending, unavailable);
         let mut base = if preview {
+            let icon = glyph(if plan.pause { &PAUSE } else { &PLAY }, 16., Color::WHITE);
             let overlay = el()
                 .absolute(0., 0.)
                 .size(40., 40.)
                 .center()
                 .fill(Color::BLACK.alpha(0.56))
-                .child(if plan.enabled || s.player.pending {
+                .child(if on_hover.is_some() {
                     icon
                 } else {
                     icon.opacity(0.45)
@@ -358,22 +400,7 @@ impl Table {
                 .group_opacity(0., 1.);
             s.image(t.artwork.as_deref(), 40., 40., 4.).child(overlay)
         } else {
-            let mut ordinal = if current && s.player.playing {
-                glyph(&SPEAKER, 16., sub)
-            } else {
-                label((i + 1).to_string(), 15., 450., sub)
-            };
-            if plan.enabled || (s.player.pending && !unavailable) {
-                ordinal = ordinal.group_opacity(1., 0.);
-                icon = icon
-                    .absolute((self.number - 16.) / 2., 12.)
-                    .group_opacity(0., 1.);
-            }
-            let mut cell = el().size(self.number, 40.).center().child(ordinal);
-            if plan.enabled || (s.player.pending && !unavailable) {
-                cell = cell.child(icon);
-            }
-            cell
+            ordinal(i, self.number, current && s.player.playing, sub, on_hover)
         };
         let verb = if plan.pause { "Pause" } else { "Play" };
         base = row_button(

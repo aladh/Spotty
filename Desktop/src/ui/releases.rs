@@ -1,9 +1,8 @@
 use super::{
     actions::{can_enqueue, modifiers},
     browse,
-    icons::*,
     style::*,
-    table::artist_links,
+    table::{artist_links, hover_action, ordinal},
 };
 use crate::{
     core::Modifiers,
@@ -11,7 +10,7 @@ use crate::{
     state::State,
 };
 use rune::{
-    Color, El, GrowthSpec, Key, PopupAnchor, PopupItem, PopupMenu, Tx, a11y::Action, col, el, row,
+    Color, El, GrowthSpec, Key, PopupAnchor, PopupItem, PopupMenu, Tx, a11y::Action, col, row,
 };
 use std::borrow::Cow;
 
@@ -147,14 +146,14 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
     let stamp = s.stamp();
     let source = &album.uri;
     let current = s.current_track(&t.uri);
-    let plan = s.activation(&t.uri, !album.unavailable.contains(&t.uri), false);
-    let chosen = s
-        .interaction
-        .album_selection
-        .get(source)
-        .is_some_and(|sel| sel.ids.contains(&t.id));
+    let unavailable = album.unavailable.contains(&t.uri);
+    let plan = s.activation(&t.uri, !unavailable, false);
+    let selection = s.interaction.album_selection.get(source);
+    let chosen = selection.is_some_and(|sel| sel.ids.contains(&t.id));
     let color = if current && !chosen {
         green()
+    } else if unavailable && !chosen {
+        data()
     } else {
         Color::WHITE
     };
@@ -177,20 +176,24 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
     };
     let play = source.clone();
     let key = format!("{}-{i}", row_key("release", source));
-    let glyph = glyph(if plan.pause { &PAUSE } else { &PLAY }, 16., Color::WHITE);
-    let indicator = if current && s.player.playing {
-        super::style::glyph(&SPEAKER, 16., muted)
-    } else {
-        label((i + 1).to_string(), 15., 450., muted)
-    };
+    let availability = if unavailable { ", Unavailable" } else { "" };
     let click_valid = valid.clone();
-    let ordinal = hit(
-        el().size(36., 36.)
-            .center()
-            .child(indicator.group_opacity(1., 0.))
-            .child(glyph.absolute(10., 10.).group_opacity(0., 1.)),
-        format!("{} {}", if plan.pause { "Pause" } else { "Play" }, t.title),
+    let ordinal = row_button(
+        ordinal(
+            i,
+            36.,
+            current && s.player.playing,
+            muted,
+            hover_action(plan, s.player.pending, unavailable),
+        )
+        .key(format!("{key}-play")),
+        format!(
+            "{} {}{availability}",
+            if plan.pause { "Pause" } else { "Play" },
+            t.title
+        ),
         plan.enabled,
+        chosen && selection.is_some_and(|sel| sel.ids.len() == 1),
     )
     .on_press(move |s: &mut State| {
         if click_valid(s) {
@@ -210,11 +213,12 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
         .key(key.clone())
         .role("row")
         .label(format!(
-            "{}. {}, {}, {}",
+            "{}. {}, {}, {}{}{availability}",
             i + 1,
             t.title,
             t.artist,
-            spoken_duration(t.duration)
+            spoken_duration(t.duration),
+            spoken_current(current, s.player.playing)
         ))
         .a11y_selected(chosen)
         .focusable(true)
@@ -281,7 +285,9 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
                 .min_w(0.)
                 .gap(2.)
                 .child(label(&t.title, 16., 500., color).w_full())
-                .child(if t.artists.is_empty() {
+                .child(if unavailable {
+                    secondary("Unavailable").w_full()
+                } else if t.artists.is_empty() {
                     secondary(&t.artist).w_full()
                 } else {
                     artist_links(s, &t.artists, muted, "").w_full()

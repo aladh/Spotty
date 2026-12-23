@@ -86,8 +86,15 @@ cargo test --locked --features demo --test wire
 ```
 
 The input tests send pointer and keyboard events to a Rune runtime. The wire test exchanges
-real Swift and Rust messages in both directions. The Mac browsing checks also exercise the
-service adapter with synthetic artist, release and playback data. None launches the live app.
+real Swift and Rust messages in both directions.
+
+On macOS, run the service adapter tests against synthetic artist, release and playback data.
+The [verification wrapper](../docs/development/verification.md) selects the full Swift package
+at the repository root and enables the browsing harness. None of these checks launches the live app.
+
+```bash
+(cd .. && python3 Scripts/verify.py test --filter SpottyBrowsingHarnessTests.DesktopBrowsingChecks)
+```
 
 The renderer paints directly with partial damage. The pinned Rune revision can reuse the
 wrong paint data when switching between several virtual lists

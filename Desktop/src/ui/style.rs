@@ -252,6 +252,26 @@ pub fn duration(seconds: f64) -> String {
     format!("{}:{:02}", n / 60, n % 60)
 }
 
+pub fn spoken_time(seconds: f64) -> String {
+    let n = seconds as u64;
+    let (m, s) = (n / 60, n % 60);
+    let minutes = if m == 1 { "minute" } else { "minutes" };
+    let seconds = if s == 1 { "second" } else { "seconds" };
+    match (m, s) {
+        (0, _) => format!("{s} {seconds}"),
+        (_, 0) => format!("{m} {minutes}"),
+        _ => format!("{m} {minutes} {s} {seconds}"),
+    }
+}
+
+pub fn spoken_duration(seconds: f64) -> String {
+    if seconds > 0. {
+        spoken_time(seconds)
+    } else {
+        "Duration unavailable".into()
+    }
+}
+
 pub fn total_time(n: u64) -> String {
     if n >= 3600 {
         format!("{} hr {} min", n / 3600, n % 3600 / 60)

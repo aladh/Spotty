@@ -152,6 +152,17 @@ impl State {
                 let accepted = dispatch(data.as_ptr(), data.len());
                 match request.command {
                     Command::CanRemove { .. } => self.removable = accepted,
+                    Command::Load { request, .. } if !accepted && request == self.request => {
+                        self.catalog.status.loading = false;
+                        self.catalog.status.error = Some("Couldn’t open this page.".into());
+                    }
+                    Command::LoadAlbum { request, item }
+                        if !accepted && request == self.request =>
+                    {
+                        let page = self.albums.entry(item.uri).or_default();
+                        page.status.loading = false;
+                        page.status.error = Some("Couldn’t load the tracks.".into());
+                    }
                     Command::Artwork { key, .. } if !accepted => {
                         self.artwork.pending.remove(&key);
                     }
@@ -665,10 +676,12 @@ impl State {
         let animate = self.player.playing
             && self.timeline.seek.is_none()
             && self.timeline.sample.duration > 0.;
-        if !animate || now - self.clock >= 0.249 {
+        let update_description = if !animate || now - self.clock >= 0.249 {
             self.clock = now;
-            self.refresh_progress();
-        }
+            self.refresh_progress() && tx.assistive_technology()
+        } else {
+            false
+        };
         if animate && self.position() < self.timeline.sample.duration {
             tx.wake_at(self.clock + 0.25);
         }
@@ -682,12 +695,12 @@ impl State {
             self.restore_scroll = false;
             return true;
         }
-        changed
+        changed || update_description
     }
 
-    pub fn refresh_progress(&self) {
+    pub fn refresh_progress(&self) -> bool {
         self.timeline
             .display
-            .set(self.position(), self.timeline.sample.duration);
+            .set(self.position(), self.timeline.sample.duration)
     }
 }

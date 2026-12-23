@@ -134,7 +134,12 @@ fn queue_key(s: &mut State, id: &str, key: &rune::KeyEvent, tx: &mut Tx) -> bool
         Key::Home => 0,
         Key::End => list.len() - 1,
         Key::Enter => {
-            if !tx.key_repeat() && (s.window.history || s.queue_selection.ids.len() == 1) {
+            let selection = if s.window.history {
+                &s.history_selection
+            } else {
+                &s.queue_selection
+            };
+            if !tx.key_repeat() && selection.ids.len() == 1 && selection.ids.contains(id) {
                 activate(s, id);
             }
             return true;
@@ -232,7 +237,7 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
             "{}, {}, {}",
             t.title,
             t.artist,
-            duration(t.duration)
+            spoken_duration(t.duration)
         ))
         .on_press(move |s: &mut State, tx: &mut Tx| {
             if valid(s) {

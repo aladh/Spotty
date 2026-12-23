@@ -49,14 +49,21 @@ final class DesktopPublication {
         _ value: Value, as type: String, account: UInt64, stream: String? = nil
     ) {
         let key = stream ?? type
-        cancel(key)
         let event = DesktopEnvelope(account: account, type: type, data: value)
-        pending[key] = Task { [weak self] in
-            let data = await Self.encode(event)
+        replace(key) { await Self.encode(event) }
+    }
+
+    @discardableResult
+    func replace(_ key: String, encoding: @escaping @Sendable () async -> Data?) -> Task<Void, Never> {
+        cancel(key)
+        let task = Task { [weak self] in
+            let data = await encoding()
             guard !Task.isCancelled, let self else { return }
             pending.removeValue(forKey: key)
             deliver(data)
         }
+        pending[key] = task
+        return task
     }
 
     @concurrent

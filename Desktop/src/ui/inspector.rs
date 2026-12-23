@@ -21,12 +21,12 @@ fn devices(s: &State) -> El {
         .grow(1.)
         .shrink()
         .scroll(ScrollSpec::default());
-    let current = s
-        .panel
-        .devices
-        .iter()
-        .find(|d| d.active)
-        .or_else(|| s.panel.devices.iter().find(|d| d.ready));
+    let current = s.panel.devices.iter().find(|d| d.active).or_else(|| {
+        s.panel
+            .devices
+            .iter()
+            .find(|d| d.ready && s.player.can_transfer)
+    });
     if let Some(d) = current {
         let detail = if d.ready {
             "Ready to play"

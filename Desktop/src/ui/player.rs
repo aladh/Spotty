@@ -1,4 +1,4 @@
-use super::{icons::*, style::*};
+use super::{icons::*, playhead, style::*};
 use crate::{model::Command, state::State};
 use rune::{Color, Cursor, El, Key, Phase, a11y::Action, col, el, row};
 
@@ -25,9 +25,7 @@ fn progress(s: &State, width: f32) -> El {
         .key("progress")
         .role("slider")
         .label("Playback position")
-        .range_value(position, 0., length)
-        .live_range_value(&live.seconds)
-        .range_step(5.)
+        .a11y_value(playhead::description(position, length))
         .size(width, 20.)
         .focusable(enabled)
         .disabled(!enabled)
@@ -46,6 +44,12 @@ fn progress(s: &State, width: f32) -> El {
                 .radius(2.)
                 .fill(if hot { green() } else { Color::WHITE }),
         );
+    if length > 0. {
+        slider = slider
+            .range_value(position, 0., length)
+            .live_range_value(&live.seconds)
+            .range_step(5.);
+    }
     if hot {
         slider = slider.child(
             el().absolute(-6., 4.)
@@ -121,14 +125,14 @@ fn progress(s: &State, width: f32) -> El {
         .center_y()
         .gap(12.)
         .child(
-            label("0:00", 12., 450., gray())
+            label(playhead::UNKNOWN, 12., 450., gray())
                 .w(56.)
                 .align(rune::Align::End)
                 .live_text(&live.elapsed),
         )
         .child(slider)
         .child(
-            label("−0:00", 12., 450., gray())
+            label(playhead::UNKNOWN, 12., 450., gray())
                 .w(56.)
                 .live_text(&live.remaining),
         )
@@ -226,7 +230,7 @@ pub fn shelf(s: &State, w: f32) -> El {
         let mut art = s.image(t.artwork.as_deref(), 56., 56., 5.);
         let title = if let Some(album) = &t.album_item {
             let item = album.clone();
-            let epoch = s.account;
+            let stamp = s.stamp();
             art = art
                 .key("now-artwork")
                 .role("link")
@@ -235,7 +239,7 @@ pub fn shelf(s: &State, w: f32) -> El {
                 .label(format!("Open album {}", item.title))
                 .focus_ring(2., 1., Color::WHITE)
                 .on_press(move |s: &mut State| {
-                    if s.account == epoch {
+                    if s.current(stamp) {
                         s.open(item.clone());
                     }
                 });

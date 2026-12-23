@@ -10,17 +10,18 @@ import SwiftUI
 @MainActor
 final class DesktopComparison {
     private let world: BrowsingWorld
+    private let artwork: URL
     let feedback: TransientFeedbackPresenter
     let player: PlaybackStore
     private static var instance: DesktopComparison?
 
-    private init() throws {
+    private init(artwork: URL) throws {
         guard let resources = Bundle.main.resourceURL else { throw BrowsingFailure.invalidScenario }
         let scenario = try BrowsingScenario.decode(Data(contentsOf: resources.appendingPathComponent("scenario.json")))
         guard scenario.mode == .playback, scenario.acceptanceScenarioID == nil else {
             throw BrowsingFailure.invalidScenario
         }
-        let artwork = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        self.artwork = artwork
         world = try BrowsingWorld(scenario: scenario, artworkDirectory: artwork)
         feedback = TransientFeedbackPresenter(clock: world)
         player = PlaybackStore(environment: world.environment, feedback: feedback)
@@ -31,7 +32,10 @@ final class DesktopComparison {
         guard let renderer = Bundle.main.object(forInfoDictionaryKey: "SpottySceneComparison") as? String else {
             throw BrowsingFailure.invalidScenario
         }
-        let comparison = try DesktopComparison()
+        let artwork = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        // Covers partial fixture creation, loader failure and a returning event loop.
+        defer { try? FileManager.default.removeItem(at: artwork) }
+        let comparison = try DesktopComparison(artwork: artwork)
         instance = comparison
         NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         switch renderer {
@@ -79,8 +83,11 @@ final class DesktopComparison {
                 guard player.canTogglePlayback else { throw BrowsingFailure.checkpoint("comparison.toggle") }
                 player.togglePlayback()
                 try await measure(renderer, window: window, playing: true)
+                // AppKit can exit directly without unwinding the main stack.
+                try FileManager.default.removeItem(at: artwork)
                 NSApplication.shared.terminate(nil)
             } catch {
+                try? FileManager.default.removeItem(at: artwork)
                 FileHandle.standardError.write(Data("Synthetic comparison failed: \(error)\n".utf8))
                 exit(3)
             }

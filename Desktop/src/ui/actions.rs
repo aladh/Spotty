@@ -2,7 +2,7 @@
 // original occurrence IDs in display order and revalidate at menu dismissal.
 use crate::{
     core::Modifiers,
-    model::{Command, Track},
+    model::{Catalog, Command, Track},
     state::State,
 };
 use rune::{Key, KeyEvent, Mods, PopupAnchor, PopupItem, PopupMenu, Tx};
@@ -51,7 +51,7 @@ fn removable(s: &State, ids: &[String]) -> bool {
             == selected.len()
 }
 
-fn can_enqueue(s: &State, ids: &[String]) -> bool {
+pub fn can_enqueue(s: &State, catalog: &Catalog, ids: &[String]) -> bool {
     if !s.session.connected || !s.player.can_start || ids.is_empty() {
         return false;
     }
@@ -59,8 +59,8 @@ fn can_enqueue(s: &State, ids: &[String]) -> bool {
     if selected.len() != ids.len() {
         return false;
     }
-    for track in &s.catalog.tracks {
-        if selected.remove(&track.id) && s.catalog.unavailable.contains(&track.uri) {
+    for track in &catalog.tracks {
+        if selected.remove(&track.id) && catalog.unavailable.contains(&track.uri) {
             return false;
         }
     }
@@ -73,7 +73,7 @@ fn choices(s: &State, row: &Track, ids: &[String]) -> PopupMenu {
         .enabled;
     let mut menu = PopupMenu::new()
         .item(PopupItem::new("play", "Play").enabled(ids.len() == 1 && restart))
-        .item(PopupItem::new("queue", "Add to Queue").enabled(can_enqueue(s, ids)));
+        .item(PopupItem::new("queue", "Add to Queue").enabled(can_enqueue(s, &s.catalog, ids)));
     if s.session.catalog && !s.library.editable.is_empty() {
         let targets = s
             .library
@@ -130,7 +130,7 @@ pub fn context(s: &mut State, i: usize, at: impl Into<PopupAnchor>, tx: &mut Tx)
         }
         match id {
             "play" if ids.len() == 1 => s.activate_row(i, true),
-            "queue" if can_enqueue(s, &ids) => s.command(Command::Enqueue {
+            "queue" if can_enqueue(s, &s.catalog, &ids) => s.command(Command::Enqueue {
                 source: "table".into(),
                 ids,
             }),
@@ -178,7 +178,10 @@ pub fn table_key(s: &mut State, i: usize, k: &KeyEvent, tx: &mut Tx) -> bool {
             len - 1
         }
         Key::Enter => {
-            if s.interaction.selection.ids.len() == 1 && !tx.key_repeat() {
+            if !tx.key_repeat()
+                && s.interaction.selection.ids.len() == 1
+                && s.interaction.selection.ids.contains(&s.track(i).id)
+            {
                 s.activate_row(i, true);
             }
             return true;

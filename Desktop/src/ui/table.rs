@@ -176,16 +176,18 @@ impl Table {
             Color::WHITE
         };
         let sub = if current && !chosen { green() } else { muted };
-        let time = duration(if self.kind == Kind::Playlist {
+        let seconds = if self.kind == Kind::Playlist {
             t.duration.round()
         } else {
             t.duration
-        });
+        };
+        let time = duration(seconds);
         let access = format!(
-            "{}. {}, {}, {time}{}",
+            "{}. {}, {}, {}{}",
             i + 1,
             t.title,
             t.artist,
+            spoken_duration(seconds),
             if unavailable { ", Unavailable" } else { "" }
         );
         let stamp = s.stamp();

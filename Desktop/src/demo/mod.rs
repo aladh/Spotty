@@ -124,13 +124,14 @@ fn restore(s: &mut State) {
             ..Default::default()
         }
     };
-    let mut nodes: Vec<_> = (0..20).map(node).collect();
-    for (i, title) in ["Focus", "Weekend"].iter().enumerate() {
+    let mut nodes: Vec<_> = (0..TOP_LEVEL).map(node).collect();
+    for (i, title) in FOLDERS.iter().enumerate() {
+        let from = TOP_LEVEL + i * FOLDER_SIZE;
         nodes.push(Node {
             id: format!("folder-{i}"),
             title: title.to_string(),
             playlist: None,
-            children: (20 + i * 4..24 + i * 4).map(node).collect(),
+            children: (from..from + FOLDER_SIZE).map(node).collect(),
         });
     }
     s.session = Session {
@@ -143,7 +144,10 @@ fn restore(s: &mut State) {
     };
     let library = Library {
         nodes,
-        editable: (0..20).step_by(5).map(|i| item("playlist", i)).collect(),
+        editable: (0..TOP_LEVEL)
+            .step_by(5)
+            .map(|i| item("playlist", i))
+            .collect(),
         status: Status {
             loaded: true,
             ..Default::default()
@@ -245,7 +249,7 @@ fn catalog(s: &mut State, uri: String, query: &str, request: u64) -> Catalog {
                 c.sections = vec![
                     section("Artists", "artist", 12, 0),
                     section("Albums", "album", 12, 0),
-                    section("Playlists", "playlist", 20, 0),
+                    section("Playlists", "playlist", TOP_LEVEL, 0),
                 ];
                 for shelf in &mut c.sections {
                     shelf.items.retain(|card| {

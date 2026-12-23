@@ -442,7 +442,7 @@ fn artwork_action(s: &State, item: &Item, size: f32, tab: bool, key: String) -> 
     .focusable(tab && plan.enabled)
     .focus_group_item(false)
     .on_press(move |s: &mut State| {
-        if s.current(stamp) && plan.enabled {
+        if s.current(stamp) && s.activation(&item.uri, true, false).enabled {
             s.command(Command::Activate { item: item.clone() });
         }
     })

@@ -137,7 +137,9 @@ impl State {
         // still receives a new visibility notification.
         base.fill(placeholder())
             .child(el().key(tile).absolute(0., 0.).size(w, h).on_visible(
-                move |s: &mut State, visible, _: &mut Tx| {
+                move |s: &mut State, visible, tx: &mut Tx| {
+                    // The host publishes finished artwork in a separate update.
+                    tx.live_only();
                     if visible && s.account == epoch {
                         s.request_art(url.clone(), size);
                     }

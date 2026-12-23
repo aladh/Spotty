@@ -29,6 +29,10 @@ pub const PLAYLISTS: &[&str] = &[
     "Dinner with Friends",
     "Sunday Reset",
 ];
+pub const FOLDERS: &[&str] = &["Focus", "Weekend"];
+pub const FOLDER_SIZE: usize = 4;
+pub const TOP_LEVEL: usize = PLAYLISTS.len() - FOLDERS.len() * FOLDER_SIZE;
+
 pub const DESCRIPTIONS: &[&str] = &[
     "Dreamy songs for the drive home",
     "Electric nights and glowing city streets",

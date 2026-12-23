@@ -56,6 +56,22 @@ cannot launch the window. `./script/build_and_run.sh --demo` uses the separately
 network-denied Mac Demo and synthetic services. The existing automated reference workloads
 continue to use the SwiftUI scene.
 
+## Verify licenses
+
+`notices.py` inventories Cargo normal and build dependencies for Apple Silicon along with
+Blood, the native UI packages and embedded fonts. Packaging includes the original license
+texts in `DesktopNotices.md` and records package sources, input digests and license hashes
+in `DesktopNotices.json`. Both are checked against the reviewed `notices.sha256` pin.
+
+After changing a lockfile or toolchain, run the following from this directory. Inspect both
+generated files and the dependency diff before committing the new pin.
+
+```bash
+mkdir -p target
+python3 notices.py --update-pin target/DesktopNotices.md
+python3 notices.py --verify target/DesktopNotices.md
+```
+
 ## Test the desktop
 
 Run from this directory with Swift 6.4 available for the protocol test.

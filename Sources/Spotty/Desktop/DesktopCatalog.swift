@@ -38,10 +38,10 @@ final class DesktopCatalog {
         children.removeAll()
     }
 
-    func load(_ request: DesktopRequest) {
+    func load(_ request: DesktopRequest) -> Bool {
         guard let next = DesktopRoute(request, player: player),
             route.map({ $0.request < next.request }) ?? true
-        else { return }
+        else { return false }
         retirePage()
         route = next
         next.prepare(in: player.catalog)
@@ -54,6 +54,7 @@ final class DesktopCatalog {
             guard self?.current(next) == true else { return }
             await next.load(in: catalog, force: request.command.force == true)
         }
+        return true
     }
 
     func retryLibrary() {
@@ -66,14 +67,14 @@ final class DesktopCatalog {
         }
     }
 
-    func loadAlbum(_ request: DesktopRequest) {
+    func loadAlbum(_ request: DesktopRequest) -> Bool {
         guard let route, current(route), route.discography, let artist = route.item,
             request.command.request == route.request, let uri = request.command.item?.uri,
             let item = player.catalog.discographyStore.artist.releases.first(where: {
                 $0.uri == uri && $0.kind == .album
-            }),
-            loads[uri] == nil
-        else { return }
+            })
+        else { return false }
+        if loads[uri] != nil { return true }
         let store = player.catalog.discographyStore
         loads[uri] = Task { [weak self] in
             guard self?.current(route) == true, !Task.isCancelled else { return }
@@ -82,6 +83,7 @@ final class DesktopCatalog {
             loads.removeValue(forKey: uri)
             observeAlbum(uri, route: route)
         }
+        return true
     }
 
     private func observeAlbum(_ uri: String, route: DesktopRoute) {
@@ -126,7 +128,7 @@ final class DesktopCatalog {
 
     func item(for request: DesktopRequest) -> CatalogItem? {
         guard let uri = request.command.item?.uri else { return nil }
-        if let playlist = player.catalog.homeLibrary.playlists.first(where: { $0.uri == uri }) {
+        if let playlist = player.catalog.homeLibrary.currentPlaylists.first(where: { $0.uri == uri }) {
             return playlist
         }
         guard let page = page(for: request) else { return nil }

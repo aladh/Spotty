@@ -10,15 +10,19 @@ app, renderer, root = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 executable = app / "Contents/MacOS/SceneComparison"
 if app != root / "SceneComparison.app" or renderer not in ("swiftui", "rune"):
     raise SystemExit("Expected a generated synthetic comparison bundle")
-completed = subprocess.run([executable], capture_output=True, timeout=90, text=True)
-(root / f"{renderer}.log").write_text(completed.stderr)
+# Write directly to the run directory. Even a timeout or a signal then leaves
+# every complete sample and partial line that the comparison process emitted.
+raw = root / f"{renderer}.stdout"
+errors = root / f"{renderer}.log"
+with raw.open("wb") as stdout, errors.open("wb") as stderr:
+    completed = subprocess.run([executable], stdout=stdout, stderr=stderr, timeout=90)
 if completed.returncode:
-    print(completed.stderr[-2000:], file=sys.stderr)
+    print(errors.read_text(errors="replace")[-2000:], file=sys.stderr)
     raise SystemExit(f"{renderer} comparison exited with {completed.returncode}")
 output = root / "summary.json"
 summaries = json.loads(output.read_text()) if output.is_file() else {}
 measurements = {}
-for row in completed.stdout.splitlines():
+for row in raw.read_text().splitlines():
     if not row.startswith(f"SPOTTY_SAMPLE {renderer} "):
         continue
     _, _, phase, size, payload = row.split(" ", 4)

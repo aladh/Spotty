@@ -4,6 +4,11 @@
 set -euo pipefail
 project_root="${0:A:h:h}"
 cd "$project_root"
+work="$project_root/.build/scene-comparison"
+mkdir -p "$work"
+# The previous pair remains in its run directory. Only expose a summary
+# for the current invocation after both processes have succeeded.
+rm -f -- "$work/summary.json"
 source Scripts/swiftpm-env.sh
 source Scripts/embed-sparkle.sh
 if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
@@ -14,8 +19,6 @@ fi
 if [[ "${SPOTTY_PREBUILT_DESKTOP:-0}" != 1 ]]; then
     ./Desktop/build.sh release
 fi
-work="$project_root/.build/scene-comparison"
-mkdir -p "$work"
 out="$(mktemp -d "$work/run.XXXXXXXX")"
 app="$out/SceneComparison.app"
 export SPOTTY_BUILD_BROWSING_HARNESS=1
@@ -61,4 +64,5 @@ PY
     fi
     python3 Desktop/compare.py "$app" "$renderer" "$out"
 done
-cp "$out/summary.json" "$work/summary.json"
+cp "$out/summary.json" "$out/publish.json"
+mv "$out/publish.json" "$work/summary.json"

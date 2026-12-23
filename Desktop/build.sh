@@ -20,4 +20,4 @@ mkdir -p "$output"
 cp "target/$1/libspotty_desktop.dylib" "$output/"
 python3 notices.py "$output/DesktopNotices.md"
 git rev-parse HEAD > "$output/revision"
-(cd "$output" && shasum -a 256 revision libspotty_desktop.dylib DesktopNotices.md > SHA256SUMS)
+(cd "$output" && shasum -a 256 revision libspotty_desktop.dylib DesktopNotices.md DesktopNotices.json > SHA256SUMS)

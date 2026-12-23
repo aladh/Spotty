@@ -66,8 +66,8 @@ pub unsafe extern "C" fn spotty_publish(ptr: *const u8, len: usize) -> bool {
             s.clock = tx.clock();
             let duration = s.timeline.sample.duration;
             s.receive(packet);
-            s.refresh_progress();
-            return duration != s.timeline.sample.duration;
+            let update_description = s.refresh_progress() && tx.assistive_technology();
+            return update_description || duration != s.timeline.sample.duration;
         }
         let old = s.player.notice_id.clone();
         s.receive(packet);

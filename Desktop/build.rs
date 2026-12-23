@@ -1,14 +1,9 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
-    for entry in fs::read_dir("core").expect("read Blood package") {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|ext| ext == "blood") {
-            println!("cargo:rerun-if-changed={}", path.display());
-        }
-    }
+    // Track the package itself so adding a new source file invalidates Cargo.
+    println!("cargo:rerun-if-changed=core");
     println!("cargo:rerun-if-changed=core.h");
-    println!("cargo:rerun-if-changed=core/package.lock");
     println!("cargo:rerun-if-env-changed=BLOOD_CC");
     let version = Command::new("blood")
         .arg("--version")
@@ -21,6 +16,9 @@ fn main() {
     );
     println!("cargo:rerun-if-env-changed=BLOOD_PKG_CACHE");
     let lock = fs::read("core/package.lock").expect("pinned Blood dependencies");
+    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    // Keep Blood's changing build cache outside the watched source tree.
+    let db = dir.join("blood-db");
     let fetch = Command::new("blood")
         .current_dir("core")
         .args(["pkg", "fetch"])
@@ -30,11 +28,12 @@ fn main() {
         fetch.success() && fs::read("core/package.lock").unwrap() == lock,
         "Blood dependencies must resolve without changing core/package.lock"
     );
-    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let header = dir.join("core.h");
     let mut build = Command::new("blood");
     build
         .current_dir("core")
+        .arg("--db")
+        .arg(&db)
         .args(["build", "spotty", "--emit", "staticlib", "--emit-header"])
         .arg(&header)
         .arg("-o")

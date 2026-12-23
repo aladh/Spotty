@@ -34,28 +34,52 @@ pub fn position(anchor: u64, elapsed: u64, duration: u64, playing: bool) -> u64 
     anchor + std.num.min(elapsed, duration - anchor)
 }
 
+priv fn starts_ascii(input: str, prefix: str) -> bool {
+    if input.len() < prefix.len() { return false }
+    for i in 0..prefix.len() {
+        if std.text.ascii_lower(input.byte(i)) != prefix.byte(i) { return false }
+    }
+    true
+}
+
+priv fn alphanumeric(value: str) -> bool {
+    if value.is_empty() { return false }
+    for c in value.chars() {
+        if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+            return false
+        }
+    }
+    true
+}
+
 // The command stream never sees URLs. Only these three destination types can
 // enter navigation, and the only output from opening a URL is a catalog URI.
 priv fn resource(link: str) -> str {
     let parts: Vec<str> = []
-    if link.starts_with("spotify:") {
-        let route = link[8..link.len()].clone()
+    let scheme = "spotify:"
+    let web = "https://open.spotify.com/"
+    if starts_ascii(link, scheme) {
+        let route = link[scheme.len()..link.len()].clone()
         parts = route.split(":")
-    } else if link.starts_with("https://open.spotify.com/") {
-        let url = link[25..link.len()].clone()
-        let path = url[0..std.num.min(url.find("?") ?? url.len(), url.find("#") ?? url.len())].clone()
+    } else if starts_ascii(link, web) {
+        let url = link[web.len()..link.len()].clone()
+        let end = std.num.min(url.find("?") ?? url.len(), url.find("#") ?? url.len())
+        if end > 0 && url.byte(end - 1) == 47u8 { end -= 1 }
+        let path = url[0..end].clone()
         parts = path.split("/")
-        if parts.len() > 0 && parts[0].starts_with("intl-") { parts = parts.slice(1, parts.len()) }
+        if parts.len() > 0 && parts[0].starts_with("intl-") {
+            let locale = parts[0][5..parts[0].len()].clone()
+            if locale.is_empty() { return "" }
+            for part in locale.split("-") {
+                if !alphanumeric(part) { return "" }
+            }
+            parts = parts.slice(1, parts.len())
+        }
     }
     if parts.len() != 2 { return "" }
     let kind = parts[0].clone()
     if kind != "artist" && kind != "playlist" && kind != "album" { return "" }
     let id = parts[1].clone()
-    if id.len() == 0 || id.len() > 22 { return "" }
-    for c in id.chars() {
-        if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
-            return ""
-        }
-    }
+    if id.len() > 22 || !alphanumeric(id) { return "" }
     "spotify:$kind:$id"
 }

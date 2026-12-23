@@ -23,6 +23,7 @@ pub fn status(mut page: El, s: &State) -> El {
         return page;
     };
     let mut notice = row()
+        .key("load-status")
         .w_full()
         .min_h(54.)
         .px(24.)
@@ -82,7 +83,7 @@ pub fn content(s: &State, w: f32, h: f32, focused: bool) -> El {
                 tx.live_only();
             }
         })
-        .child(page.pb(48.));
+        .child(page.key(row_key("page", uri)).pb(48.));
     let mut container = col()
         .key("content")
         .size(w, h)

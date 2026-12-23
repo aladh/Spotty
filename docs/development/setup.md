@@ -32,7 +32,8 @@ xcode-select -p
 swift --version
 ```
 
-Preflight checks the Swift and playback gates. Verify the desktop toolchains separately.
+Preflight checks the repository gate tools for source policies, Swift and the Rust playback engine.
+Verify the [desktop toolchains](../../Desktop/README.md#toolchains) separately.
 Run `python3 Scripts/verify.py swift` to build and check the app, then `python3 Scripts/verify.py source`
 for source policies. [Verification](verification.md#normal-verification) owns prerequisites and focused commands.
 

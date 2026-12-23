@@ -60,8 +60,8 @@ final class DesktopHost {
             case .inspect:
                 inspecting = request.command.open == true
                 refreshIfNeeded()
-            case .load where live.isAvailable: catalog.load(request)
-            case .loadAlbum where live.isAvailable: catalog.loadAlbum(request)
+            case .load where live.isAvailable: return catalog.load(request)
+            case .loadAlbum where live.isAvailable: return catalog.loadAlbum(request)
             case .retryLibrary where live.isAvailable: catalog.retryLibrary()
             default:
                 guard request.player == token, identity == DesktopPlayerIdentity(player) else { return false }
@@ -163,11 +163,13 @@ final class DesktopHost {
     private struct Refresh: Equatable {
         let uri: String
         let version: UInt64
+        let engine: UInt64
     }
 
     private func refreshIfNeeded() {
         synchronize()
-        let next = Refresh(uri: player.trackURI, version: player.queueInspectorOrderingVersion)
+        let next = Refresh(
+            uri: player.trackURI, version: player.queueInspectorOrderingVersion, engine: player.engineGeneration)
         guard player.isConnected && inspecting else {
             if refresh != nil { player.cancelQueueRefresh() }
             refresh = nil

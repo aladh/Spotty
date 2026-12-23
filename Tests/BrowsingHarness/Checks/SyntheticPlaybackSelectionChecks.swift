@@ -66,7 +66,7 @@ struct SyntheticPlaybackSelectionChecks {
             ("spotify:playlist:synthetic1", "spotify:track:synthetic1x"),
             ("spotify:album:syntheticAlbum0", "spotify:track:syntheticAlbum0x"),
             ("spotify:artist:syntheticArtist0", "spotify:track:syntheticArtist0x"),
-            ("spotify:album:syntheticArtistRelease0x1", "spotify:track:syntheticArtistRelease0x1x"),
+            ("spotify:album:syntheticRelease0x1", "spotify:track:syntheticRelease0x1x"),
         ] {
             if local {
                 #expect(playback.execute(.playURI(uri)).isOK)

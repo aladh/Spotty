@@ -86,6 +86,7 @@ if [[ ! -s "$desktop_library" || ! -s "$app_path/Contents/Resources/DesktopNotic
     print -u2 "Missing ARM64 Spotty desktop or its license notices"
     exit 1
 fi
+python3 "${0:A:h:h}/Desktop/notices.py" --verify "$app_path/Contents/Resources/DesktopNotices.md"
 codesign --verify --strict "$desktop_library"
 exports="$(nm -gjU "$desktop_library")"
 for symbol in spotty_run spotty_publish spotty_artwork spotty_did_shutdown; do

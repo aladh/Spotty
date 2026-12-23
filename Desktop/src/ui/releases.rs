@@ -1,10 +1,18 @@
-use super::{actions::modifiers, browse, icons::*, style::*, table::artist_links};
+use super::{
+    actions::{can_enqueue, modifiers},
+    browse,
+    icons::*,
+    style::*,
+    table::artist_links,
+};
 use crate::{
     core::Modifiers,
     model::{Catalog, Command, Item, Track},
     state::State,
 };
-use rune::{Color, El, GrowthSpec, Key, PopupItem, PopupMenu, Tx, col, el, row};
+use rune::{
+    Color, El, GrowthSpec, Key, PopupAnchor, PopupItem, PopupMenu, Tx, a11y::Action, col, el, row,
+};
 use std::borrow::Cow;
 
 pub fn filters(s: &State, w: f32, full: bool) -> El {
@@ -76,6 +84,65 @@ fn selected_ids(s: &State, album: &str) -> Vec<String> {
         .collect()
 }
 
+fn menu(s: &mut State, album: &str, i: usize, at: impl Into<PopupAnchor>, tx: &mut Tx) {
+    select(
+        s,
+        album,
+        i,
+        Modifiers {
+            menu: true,
+            ..Default::default()
+        },
+    );
+    let ids = selected_ids(s, album);
+    let detail = &s.albums[album];
+    let track = &detail.tracks[i];
+    let restart = s.activation(&track.uri, !detail.unavailable.contains(&track.uri), true);
+    let mut menu = PopupMenu::new()
+        .item(PopupItem::new("play", "Play").enabled(ids.len() == 1 && restart.enabled))
+        .item(PopupItem::new("queue", "Add to Queue").enabled(can_enqueue(s, detail, &ids)));
+    if s.session.catalog && !s.library.editable.is_empty() {
+        menu = menu.submenu(
+            "Add to Playlist",
+            PopupMenu::new().items(
+                s.library
+                    .editable
+                    .iter()
+                    .map(|item| PopupItem::new(&item.uri, &item.title)),
+            ),
+        );
+    }
+    let stamp = s.stamp();
+    let version = detail.version.clone();
+    let occurrence = track.id.clone();
+    let source = album.to_string();
+    tx.popup_menu(menu, at, move |s: &mut State, choice, _| {
+        let Some(detail) = s.albums.get(&source) else {
+            return;
+        };
+        if !s.current(stamp)
+            || version != detail.version
+            || !detail.tracks.get(i).is_some_and(|t| t.id == occurrence)
+            || ids != selected_ids(s, &source)
+        {
+            return;
+        }
+        match choice {
+            Some("play") if ids.len() == 1 => activate(s, &source, i, true),
+            Some("queue") if can_enqueue(s, detail, &ids) => {
+                s.command(Command::Enqueue { source, ids })
+            }
+            Some(id) if s.session.catalog && s.library.editable.iter().any(|p| p.uri == id) => s
+                .command(Command::Add {
+                    ids,
+                    target: id.into(),
+                    source,
+                }),
+            _ => {}
+        }
+    });
+}
+
 fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool) -> El {
     let stamp = s.stamp();
     let source = &album.uri;
@@ -134,19 +201,27 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
     let b = a.clone();
     let c = a.clone();
     let d = a.clone();
+    let access = a.clone();
+    let pointer = valid.clone();
     let press = valid.clone();
     let double = valid.clone();
     let keyboard = valid.clone();
     let mut view = row()
         .key(key.clone())
         .role("row")
-        .label(format!("{}. {}, {}", i + 1, t.title, t.artist))
+        .label(format!(
+            "{}. {}, {}, {}",
+            i + 1,
+            t.title,
+            t.artist,
+            spoken_duration(t.duration)
+        ))
         .a11y_selected(chosen)
         .focusable(true)
         .focus_on_press()
         .focus_ring(1.5, -1., Color::WHITE)
         .w(w - 48.)
-        .h(56.)
+        .h(ROW_HEIGHT)
         .gap(12.)
         .radius(6.)
         .pr(12.)
@@ -162,13 +237,15 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
                 activate(s, &b, i, true);
             }
         })
-        .on_key(super::row_keys(key, move |s, k, tx| {
+        .on_key(super::row_keys(key.clone(), move |s, k, tx| {
             if !keyboard(s) {
                 return false;
             }
             let next = match k.key {
                 Key::Enter => {
-                    if !tx.key_repeat() && selected_ids(s, &c).len() == 1 {
+                    if !tx.key_repeat()
+                        && selected_ids(s, &c) == [s.albums[&c].tracks[i].id.as_str()]
+                    {
                         activate(s, &c, i, true);
                     }
                     return true;
@@ -180,60 +257,21 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
             select(s, &c, next, modifiers(k.mods));
             let key = format!("{}-{next}", row_key("release", &c));
             tx.scroll_into_view(&key);
-            tx.focus(key, true);
+            tx.focus_when_shown(key, true);
             true
         }))
         .on_secondary_press(move |s: &mut State, at, tx| {
-            if !valid(s) {
-                return;
+            if pointer(s) {
+                menu(s, &d, i, at, tx);
             }
-            select(
-                s,
-                &d,
-                i,
-                Modifiers {
-                    menu: true,
-                    ..Default::default()
-                },
-            );
-            let ids = selected_ids(s, &d);
-            let mut menu = PopupMenu::new()
-                .item(PopupItem::new("play", "Play").enabled(ids.len() == 1 && s.player.can_start))
-                .item(PopupItem::new("queue", "Add to Queue").enabled(s.player.can_start));
-            if s.session.catalog && !s.library.editable.is_empty() {
-                menu = menu.submenu(
-                    "Add to Playlist",
-                    PopupMenu::new().items(
-                        s.library
-                            .editable
-                            .iter()
-                            .map(|item| PopupItem::new(&item.uri, &item.title)),
-                    ),
-                );
+        })
+        .a11y_actions(&[Action::ShowContextMenu])
+        .on_a11y_action(move |s: &mut State, _, action, tx| {
+            if action != Action::ShowContextMenu || !valid(s) {
+                return false;
             }
-            let source = d.clone();
-            let valid = valid.clone();
-            tx.popup_menu(menu, at, move |s: &mut State, choice, _| {
-                if !valid(s) || ids != selected_ids(s, &source) {
-                    return;
-                }
-                match choice {
-                    Some("play") if ids.len() == 1 => activate(s, &source, i, true),
-                    Some("queue") if s.player.can_start => {
-                        s.command(Command::Enqueue { source, ids })
-                    }
-                    Some(id)
-                        if s.session.catalog && s.library.editable.iter().any(|p| p.uri == id) =>
-                    {
-                        s.command(Command::Add {
-                            ids,
-                            target: id.into(),
-                            source,
-                        })
-                    }
-                    _ => {}
-                }
-            });
+            menu(s, &access, i, &key, tx);
+            true
         })
         .child(ordinal)
         .child(
@@ -266,16 +304,35 @@ fn track(s: &State, album: &Catalog, t: &Track, i: usize, w: f32, focused: bool)
     }
 }
 
+const ROW_HEIGHT: f32 = 56.;
+const HEADER_HEIGHT: f32 = 96.;
+const PAD_TOP: f32 = 24.;
+const PAD_BOTTOM: f32 = 14.;
+const GAP: f32 = 8.;
+const CHROME: f32 = PAD_TOP + HEADER_HEIGHT + GAP + PAD_BOTTOM;
+
+fn release_height(s: &State, i: usize) -> Option<f32> {
+    // Loaded albums can be much taller than the loading placeholder.
+    // Rune measures wrapping errors on screen, so leave their height unknown.
+    match s.albums.get(&s.releases[i].uri) {
+        None => Some(CHROME + ROW_HEIGHT),
+        Some(album) if album.status.error.is_some() => None,
+        Some(album) => Some(CHROME + ROW_HEIGHT * album.tracks.len() as f32),
+    }
+}
+
 fn release(s: &State, item: &Item, w: f32, focused: bool) -> El {
-    let mut block = col().w(w).px(24.).pt(24.).pb(14.).gap(8.);
+    let mut block = col().w(w).px(24.).pt(PAD_TOP).pb(PAD_BOTTOM).gap(GAP);
     let request = s.request;
+    let stamp = s.stamp();
     let target = item.clone();
     let key = row_key("release", &item.uri);
     let top = row()
+        .h(HEADER_HEIGHT)
         .w_full()
         .center_y()
         .gap(16.)
-        .child(s.image(item.artwork.as_deref(), 96., 96., 5.))
+        .child(s.image(item.artwork.as_deref(), HEADER_HEIGHT, HEADER_HEIGHT, 5.))
         .child(
             col()
                 .grow(1.)
@@ -308,7 +365,7 @@ fn release(s: &State, item: &Item, w: f32, focused: bool) -> El {
                             s.session.catalog && !detail.status.loading,
                         )
                         .on_press(move |s: &mut State| {
-                            if s.request == request && s.session.catalog {
+                            if s.current(stamp) && s.session.catalog {
                                 s.command(Command::LoadAlbum {
                                     request,
                                     item: retry.clone(),
@@ -325,10 +382,10 @@ fn release(s: &State, item: &Item, w: f32, focused: bool) -> El {
         block.child(table)
     } else {
         block
-            .child(secondary("Loading tracks…").h(56.).pt(16.))
+            .child(secondary("Loading tracks…").h(ROW_HEIGHT).pt(16.))
             .on_visible(move |s: &mut State, visible, _| {
                 if visible
-                    && s.request == request
+                    && s.current(stamp)
                     && s.session.catalog
                     && s.album_loads.insert(target.uri.clone())
                 {
@@ -400,10 +457,11 @@ pub fn discography(s: &State, w: f32, focused: bool) -> El {
                 .growth(GrowthSpec::default())
                 .virtual_rows(
                     s.releases.len(),
-                    202.,
+                    CHROME + ROW_HEIGHT,
                     |s: &State, i| Cow::Owned(row_key("disc", &s.releases[i].uri)),
                     move |s, i| release(s, &s.releases[i], w, focused),
-                ),
+                )
+                .virtual_row_heights(release_height),
         )
     }
 }

@@ -73,8 +73,9 @@ renders decoded PCM; see [engine ownership](../architecture/playback-engine-owne
   description. Authoritative snapshots drive idle position. Dragging owns the thumb and commits
   once; track/account/engine/owner changes reject obsolete gestures. Disabled playback cannot seek.
 - [Interpolate confirmed playback](../../Desktop/src/state.rs) without per-frame catalog layout.
-  Keep the animation running through small drift and ease larger corrections. Pause, seek, and
-  track/owner changes re-anchor immediately. The slider owns position and commit during interaction.
+  During playback, ignore drift up to 250 ms. Ease corrections through two seconds of drift
+  over 600 ms. Larger jumps, pause, seek and track or owner changes re-anchor immediately.
+  The slider owns position and commit during interaction.
   Interpolation never changes playback state or sends seeks.
 - Shuffle is one on/off control with persistent fewer-repeats policy. No style picker: Connect has
   no shuffle-style parameter.

@@ -428,3 +428,88 @@ fn queue_keyboard_scrolls_across_manual_context_and_recommended_sections() {
     type_key(&mut rt, Key::Home);
     assert_eq!(rt.state.queue_selected(), ["current"]);
 }
+
+#[test]
+fn unknown_durations_reset_both_labels_and_spoken_position() {
+    let meter = Playhead::default();
+    assert_eq!(&*meter.elapsed.get(), "—:—");
+    assert_eq!(&*meter.remaining.get(), "—:—");
+    assert!(meter.set(0., 181.));
+    assert_eq!(&*meter.elapsed.get(), "0:00");
+    assert!(!meter.set(0.5, 181.));
+    assert!(meter.set(61., 181.));
+    assert_eq!(
+        playhead::description(61., 181.),
+        "1 minute 1 second of 3 minutes 1 second"
+    );
+    assert!(meter.set(61., 0.));
+    assert_eq!(&*meter.elapsed.get(), "—:—");
+    assert_eq!(&*meter.remaining.get(), "—:—");
+    assert_eq!(spoken_duration(0.), "Duration unavailable");
+    assert_eq!(playhead::description(10., 0.), "Duration unavailable");
+    assert_eq!(spoken_duration(180.), "3 minutes");
+}
+
+#[test]
+fn return_does_not_play_the_unselected_focused_song() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    press(&mut rt, "track-1");
+    let other = row_key("row", "row-2");
+    rt.update(|_, tx| tx.focus(&other, true));
+    rt.frame(0.02);
+    assert_eq!(focused(&mut rt).as_deref(), Some(other.as_str()));
+    assert_eq!(rt.state.selected(), ["row-1"]);
+    type_key(&mut rt, Key::Enter);
+    assert!(!rt.state.player.playing);
+    assert_eq!(rt.state.selected(), ["row-1"]);
+}
+
+#[test]
+fn discography_allocates_every_loaded_song_before_the_next_header() {
+    let mut rt = window();
+    rt.update(|s, _| s.navigate("open", "discography:spotify:artist:0"));
+    settle(&mut rt);
+    let first = rt.state.releases[0].uri.clone();
+    let second = rt.state.releases[1].uri.clone();
+    let length = rt.state.albums[&first].tracks.len();
+    assert!(length > 6);
+    rt.update(|_, tx| tx.scroll_to_instant("catalog", 0., length as f32 * 56. - 90.));
+    settle(&mut rt);
+    let key = row_key("release", &first);
+    let (_, last_y) = rt
+        .find(&format!("{key}-{}", length - 1))
+        .expect("last song");
+    let (_, next_y) = rt
+        .find(&format!("{}-play", row_key("release", &second)))
+        .expect("next album");
+    assert!(
+        next_y > last_y + 76.,
+        "header {next_y} overlaps track {last_y}"
+    );
+    let album = rt.state.albums.get_mut(&first).unwrap();
+    let selected = [album.tracks[0].id.clone(), album.tracks[1].id.clone()];
+    album.unavailable.insert(album.tracks[1].uri.clone());
+    let album = &rt.state.albums[&first];
+    assert!(actions::can_enqueue(&rt.state, album, &selected[..1]));
+    assert!(!actions::can_enqueue(&rt.state, album, &selected));
+}
+
+#[test]
+fn follower_count_alone_can_open_artist_about() {
+    let mut rt = window();
+    rt.update(|s, _| {
+        s.navigate("open", "spotify:artist:0");
+        s.catalog.portrait = None;
+        s.catalog.banner = None;
+        s.catalog.biography.clear();
+        s.catalog.listeners = None;
+        s.catalog.followers = Some(250);
+    });
+    settle(&mut rt);
+    rt.update(|_, tx| tx.scroll_into_view("about"));
+    settle(&mut rt);
+    press(&mut rt, "about");
+    assert!(rt.state.about);
+    assert!(rt.find("about-dialog").is_some());
+}

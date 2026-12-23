@@ -70,7 +70,7 @@ fn banner(s: &State, artist: &Item, w: f32) -> El {
 fn about(s: &State, w: f32) -> Option<El> {
     let c = &s.catalog;
     let url = c.portrait.as_deref().or(c.banner.as_deref());
-    if c.biography.is_empty() && c.listeners.is_none() && url.is_none() {
+    if c.biography.is_empty() && c.listeners.is_none() && c.followers.is_none() && url.is_none() {
         return None;
     }
     let width = (w - 48.).min(720.);
@@ -95,6 +95,11 @@ fn about(s: &State, w: f32) -> Option<El> {
     }
     if let Some(listeners) = c.listeners {
         tile = tile.child(bold(format!("{} monthly listeners", count(listeners)), 16.));
+    }
+    if c.listeners.is_none()
+        && let Some(n) = c.followers
+    {
+        tile = tile.child(bold(format!("{} followers", count(n)), 16.));
     }
     if !c.biography.is_empty() {
         tile = tile.child(

@@ -23,7 +23,7 @@ test "range follows anchor, command-click toggles, context preserves existing ba
     assert select(mut flags, 1, a, Modifiers { extend: true }) == 3
     assert flags[0] == 0 && flags[1] == 1 && flags[2] == 1 && flags[3] == 1 && flags[4] == 0
     assert select(mut flags, 2, a, Modifiers { menu: true }) == 3
-    assert flags[1] == 1
+    assert flags[1] == 1 && flags[2] == 1 && flags[3] == 1
     assert select(mut flags, 2, a, Modifiers { toggle: true }) == 2
     assert flags[2] == 0 && flags[1] == 1
     assert select(mut flags, 5, a, Modifiers {}) == std.u64.MAX

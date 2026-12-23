@@ -43,10 +43,16 @@ struct DesktopHostChecks {
             stop: { counters.record("stop") })
         let start = try request(#"{"op":"restore"}"#)
         #expect(host.handle(start))
+        #expect(counters.count("restoring") == 1)
+        #expect(counters.count("signedOut") == 0)
+        #expect(
+            host.handle(
+                try request(
+                    #"{"op":"connect"}"#, account: player.accountEpoch,
+                    revision: player.catalogSession.snapshot.revision)) == false)
         #expect(host.handle(start) == false)
         try await requireEventually { counters.count("signedOut") > 0 && counters.count("panel") > 0 }
         #expect(counters.count("start") == 1)
-        #expect(counters.count("restoring") > 0)
         #expect(counters.count("player") > 0 && counters.count("clock") > 0)
         let stale = try request(#"{"op":"connect"}"#, account: player.accountEpoch + 1)
         #expect(host.handle(stale) == false)
@@ -62,8 +68,19 @@ struct DesktopHostChecks {
     func replacingPublicationDropsPreviousRouteEvenIfEncodingHasBegun() async throws {
         let counters = HarnessCounters()
         let publication = DesktopPublication(output: output(counters))
-        publication.replace(DesktopPage(uri: "old", request: 1), as: "catalog", account: 1)
+        let gate = HarnessSuspension()
+        gate.arm()
+        defer { gate.close() }
+        let stale = publication.replace("catalog") {
+            let old = DesktopPage(uri: "old", request: 1)
+            let bytes = try? DesktopEnvelope(account: 1, type: "catalog", data: old).encoded()
+            await gate.waitIfArmed()
+            return bytes
+        }
+        try await requireEventually { gate.isWaiting }
         publication.replace(DesktopPage(uri: "current", request: 2), as: "catalog", account: 1)
+        gate.resume()
+        await stale.value
         try await requireEventually { counters.count("current") == 1 }
         #expect(counters.count("old") == 0)
     }

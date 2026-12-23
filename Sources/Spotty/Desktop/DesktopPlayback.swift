@@ -32,7 +32,8 @@ enum DesktopPlayback {
             switch player.phase {
             case .signedOut: restoring ? "restoring" : "signedOut"
             case .authorizing: "authorizing"
-            case .connecting: "connecting"
+            // AccountStore begins in .connecting while reading the saved grant.
+            case .connecting: restoring ? "restoring" : "connecting"
             case .ready: "ready"
             case .recovering: "recovering"
             case .failed: "failed"

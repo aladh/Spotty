@@ -1,9 +1,20 @@
-use super::style::duration;
+use super::style::{duration, spoken_time};
 use rune::{Live, LiveText};
 use std::cell::Cell;
 
-/// A position tick is a paint change. Keep the meter, thumb, accessible
-/// value and fixed-width time labels live without re-running catalog layout.
+pub const UNKNOWN: &str = "—:—";
+
+pub fn description(position: f64, length: f64) -> String {
+    if length > 0. {
+        format!("{} of {}", spoken_time(position), spoken_time(length))
+    } else {
+        "Duration unavailable".into()
+    }
+}
+
+/// The meter, thumb and fixed-width labels are paint changes. Only a whole
+/// second of movement with an attached accessibility adapter needs a new
+/// spoken description in the semantic tree.
 pub struct Playhead {
     pub fraction: Live<f32>,
     pub seconds: Live<f32>,
@@ -11,7 +22,7 @@ pub struct Playhead {
     pub elapsed: LiveText,
     pub remaining: LiveText,
     width: Cell<f32>,
-    shown: Cell<(u64, u64)>,
+    shown: Cell<Option<(u64, u64)>>,
 }
 
 impl Default for Playhead {
@@ -20,10 +31,10 @@ impl Default for Playhead {
             fraction: Live::new(0.),
             seconds: Live::new(0.),
             thumb: Live::new([0., 0.]),
-            elapsed: LiveText::new("0:00"),
-            remaining: LiveText::new("−0:00"),
+            elapsed: LiveText::new(UNKNOWN),
+            remaining: LiveText::new(UNKNOWN),
             width: Cell::new(0.),
-            shown: Cell::new((0, 0)),
+            shown: Cell::new(None),
         }
     }
 }
@@ -34,20 +45,28 @@ impl Playhead {
         self.set(position, length);
     }
 
-    pub fn set(&self, position: f64, length: f64) {
-        let ratio = if length > 0. {
+    pub fn set(&self, position: f64, length: f64) -> bool {
+        let known = length > 0.;
+        let ratio = if known {
             (position / length).clamp(0., 1.) as f32
         } else {
             0.
         };
         self.fraction.set(ratio);
-        self.seconds.set(position as f32);
+        self.seconds.set(if known { position as f32 } else { 0. });
         self.thumb.set([self.width.get() * ratio, 0.]);
         let remaining = (length - position).max(0.);
-        let now = (position as u64, remaining as u64);
-        if self.shown.replace(now) != now {
-            self.elapsed.set(duration(position));
-            self.remaining.set(format!("−{}", duration(remaining)));
+        let now = known.then_some((position as u64, remaining as u64));
+        let previous = self.shown.replace(now);
+        if previous != now {
+            if known {
+                self.elapsed.set(duration(position));
+                self.remaining.set(format!("−{}", duration(remaining)));
+            } else {
+                self.elapsed.set(UNKNOWN);
+                self.remaining.set(UNKNOWN);
+            }
         }
+        previous.map(|v| v.0) != now.map(|v| v.0)
     }
 }

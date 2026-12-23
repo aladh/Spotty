@@ -40,7 +40,8 @@ fn artwork_uses_original_jpegs() {
 fn clock_cannot_change_catalog_and_late_events_cannot_restore_old_account() {
     let mut s = demo::fixture();
     s.navigate("open", "spotify:playlist:0");
-    let order = s.order.as_ptr();
+    let order = s.order.clone();
+    let storage = s.order.as_ptr();
     s.receive(Message {
         account: 1,
         event: Event::Clock(Clock {
@@ -50,7 +51,8 @@ fn clock_cannot_change_catalog_and_late_events_cannot_restore_old_account() {
         }),
     });
     assert_eq!(s.position(), 56.);
-    assert_eq!(s.order.as_ptr(), order);
+    assert_eq!(s.order, order);
+    assert_eq!(s.order.as_ptr(), storage);
     s.receive(Message {
         account: 1,
         event: Event::Clock(Clock {
@@ -121,4 +123,27 @@ fn jitter_preserves_the_clock_and_only_moderate_drift_is_eased() {
     assert_eq!(s.position(), 81.);
     s.clock = 15.;
     assert_eq!(s.position(), 81.);
+}
+
+#[test]
+fn a_rejected_read_shows_a_retry_instead_of_waiting_for_a_publication() {
+    extern "C" fn reject(_: *const u8, _: usize) -> bool {
+        false
+    }
+    let mut state = crate::state::State::new(Some(reject));
+    state.session.catalog = true;
+    state.navigate("open", "spotify:artist:missing");
+    assert!(state.catalog.status.error.is_some());
+    assert!(!state.catalog.status.loading);
+
+    let item = crate::model::Item {
+        uri: "spotify:album:missing".into(),
+        ..Default::default()
+    };
+    state.command(crate::model::Command::LoadAlbum {
+        request: state.request,
+        item: item.clone(),
+    });
+    let status = &state.albums[&item.uri].status;
+    assert!(status.error.is_some() && !status.loading);
 }

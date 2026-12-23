@@ -16,8 +16,8 @@ tags in the same repository. Pin the versioned immutable HTTPS archive by SHA-25
 library with its matching generated C
 headers, module map, provenance, and dependency notices. Keep the Swift adapter in source.
 
-Swift compilation and packaging always use the selected playback binary. They never fall back
-to a source build of the engine. Engine development uses an explicit local artifact override. Versioned release URLs select the
+Shipping app builds and packaging always use the selected playback binary. They never fall back
+to a source build of the engine. Focused engine-free test graphs omit the binary. Engine development uses an explicit local artifact override. Versioned release URLs select the
 binary directly; this does not use SwiftPM Git-package semantic-version resolution. Rust source and its locked
 dependency graph remain in the repository; generated binaries stay out of Git.
 

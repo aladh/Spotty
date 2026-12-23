@@ -617,3 +617,51 @@ fn search_to_discography_with_both_rails_visible() {
     assert_eq!(rt.state.window.panel, "queue");
     assert!(!rt.state.player.playing);
 }
+
+#[test]
+fn resize_song_columns_by_pointer_and_keyboard_without_sorting() {
+    let mut rt = window();
+    rt.update(|s, _| s.navigate("open", "liked"));
+    settle(&mut rt);
+    let order = rt.state.order.clone();
+    let (x, y) = rt.find("resize-0").unwrap();
+    let (other, _) = rt.find("resize-1").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 50., y);
+    rt.frame(0.02);
+    rt.pointer_up(x + 50., y);
+    settle(&mut rt);
+    let moved = rt.find("resize-0").unwrap().0;
+    assert!((moved - x - 50.).abs() <= 1., "{x} -> {moved}");
+    assert!((rt.find("resize-1").unwrap().0 - other).abs() <= 1.);
+    rt.update(|_, tx| tx.focus("resize-0", true));
+    settle(&mut rt);
+    assert_eq!(focused(&mut rt).as_deref(), Some("resize-0"));
+    type_key(&mut rt, Key::Right);
+    settle(&mut rt);
+    let adjusted = rt.find("resize-0").unwrap().0;
+    assert!(
+        (adjusted - moved - 8.).abs() <= 1.,
+        "{moved} -> {adjusted} {:?}",
+        rt.state.interaction.song_edges
+    );
+    assert_eq!(rt.state.order, order);
+    rt.update(|s, _| s.navigate("open", "home"));
+    settle(&mut rt);
+    rt.update(|s, _| s.navigate("back", ""));
+    settle(&mut rt);
+    assert_eq!(rt.find("resize-0").unwrap().0, adjusted);
+    rt.pointer_down(other, y);
+    rt.pointer_move(other - 90., y);
+    rt.frame(0.02);
+    rt.cancel_pointer();
+    settle(&mut rt);
+    assert!((rt.find("resize-1").unwrap().0 - other).abs() <= 1.);
+    rt.update(|_, tx| tx.focus("resize-0", true));
+    settle(&mut rt);
+    assert_eq!(focused(&mut rt).as_deref(), Some("resize-0"));
+    type_key(&mut rt, Key::Home);
+    settle(&mut rt);
+    assert_eq!(rt.find("resize-0").unwrap().0, x);
+    assert_eq!(rt.state.order, order);
+}

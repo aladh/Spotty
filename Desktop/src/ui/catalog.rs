@@ -96,6 +96,7 @@ pub fn content(s: &State, w: f32, h: f32, focused: bool) -> El {
     {
         let header = (!artist && !s.order.is_empty()).then(|| {
             Table::new(
+                s,
                 if playlist {
                     Kind::Playlist
                 } else {

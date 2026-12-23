@@ -10,3 +10,19 @@ test "heading counts joined emoji and combining accents as a unit" {
     assert heading("👩‍🎤🎵", 180) == heading("音楽", 180)
     assert heading("Moonlit Drive", 880) == 96
 }
+
+test "song columns preserve their total and minimums through extreme drags" {
+    for width in [460u32, 795u32, 1440u32, 65535u32] {
+        for left in [0u32, 500u32, 1000u32, 9999u32] {
+            for right in [0u32, 750u32, 1000u32, 9999u32] {
+                let sizes = song_columns(width, left, right)
+                assert sizes.title + sizes.artist + sizes.album == width
+                assert sizes.title >= 192 && sizes.artist >= 96 && sizes.album >= 96
+                assert sizes.flexible == width - 384
+            }
+        }
+    }
+    let narrow = song_columns(420, 0, 0)
+    assert narrow.title + narrow.album == 420 && narrow.artist == 0 && narrow.flexible == 0
+    assert song_columns(280, 0, 0).title == 280
+}

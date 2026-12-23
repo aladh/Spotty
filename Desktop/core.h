@@ -82,6 +82,20 @@ _Static_assert(sizeof(Modifiers) == 3, "Modifiers size mismatch");
 _Static_assert(_Alignof(Modifiers) == 1, "Modifiers alignment mismatch");
 #endif
 
+typedef struct SongColumns {
+    uint32_t title;
+    uint32_t artist;
+    uint32_t album;
+    uint32_t flexible;
+} SongColumns;
+#if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
+static_assert(sizeof(SongColumns) == 16, "SongColumns size mismatch");
+static_assert(alignof(SongColumns) == 4, "SongColumns alignment mismatch");
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Static_assert(sizeof(SongColumns) == 16, "SongColumns size mismatch");
+_Static_assert(_Alignof(SongColumns) == 4, "SongColumns alignment mismatch");
+#endif
+
 extern uint64_t spotty_activation(const Intent *intent);
 extern bool spotty_admit(const Stamp *displayed, const Stamp *live, bool enabled);
 extern uint64_t spotty_heading(const uint8_t *utf8_ptr, size_t utf8_len, uint64_t room);
@@ -89,6 +103,7 @@ extern uint64_t spotty_navigate(const uint8_t *input_ptr, size_t input_len, uint
 extern uint64_t spotty_position(uint64_t anchor, uint64_t elapsed, uint64_t duration, bool playing);
 extern uint64_t spotty_project(const Row *rows_ptr, size_t rows_len, const uint8_t *keys_ptr, size_t keys_len, const uint8_t *q_ptr, size_t q_len, uint64_t column, bool reverse, uint64_t *indexes_ptr, size_t indexes_len);
 extern uint64_t spotty_select(uint8_t *flags_ptr, size_t flags_len, uint64_t index, uint64_t anchor, const Modifiers *mods);
+extern SongColumns spotty_song_columns(uint32_t room, uint32_t left, uint32_t right);
 extern uint32_t spotty_surface(uint32_t rgb);
 
 /* Embedding runtime: a foreign thread registers its exit hook (its arena is adopted

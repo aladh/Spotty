@@ -18,6 +18,9 @@ The two Rune images use the same synthetic playlist and playback state. They are
 scene captures at 1× without system window decorations. The playlist keeps the same
 56-point rows as the previous scene. Opening the queue at the minimum width reduces
 the cover size and leaves the title and duration columns visible.
+In wide Liked Songs and Search song tables, drag the header dividers or focus
+one and use the arrow keys. Home restores the default split for that divider.
+Blood's `ui.tokens.Area` splits the available width once for both headers and rows.
 
 ## Toolchains
 

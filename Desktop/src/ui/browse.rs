@@ -325,7 +325,7 @@ pub fn results(s: &State, w: f32, focused: bool) -> El {
             any = true;
         }
         if !s.order.is_empty() {
-            let table = Table::new(if all { Kind::Preview } else { Kind::Songs }, w);
+            let table = Table::new(s, if all { Kind::Preview } else { Kind::Songs }, w);
             if all {
                 page = page.child(
                     section_header("Songs", Some(show_all("Songs")), w).key("songs-heading"),
@@ -399,7 +399,7 @@ pub fn library(s: &State, w: f32, focused: bool) -> El {
         s,
     );
     if !s.order.is_empty() {
-        let t = Table::new(Kind::Songs, w);
+        let t = Table::new(s, Kind::Songs, w);
         page = page.child(t.header(s)).child(t.body(s, focused));
     } else if s
         .catalog

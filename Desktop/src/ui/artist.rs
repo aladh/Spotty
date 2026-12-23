@@ -192,7 +192,7 @@ pub fn overview(s: &State, w: f32, focused: bool) -> El {
             .w(w)
             .gap(8.)
             .child(browse::section_header("Popular", None, w))
-            .child(Table::new(Kind::Popular, w).body(s, focused));
+            .child(Table::new(s, Kind::Popular, w).body(s, focused));
         if c.tracks.len() > 5 {
             let name = if s.window.page.expanded {
                 "Show less"

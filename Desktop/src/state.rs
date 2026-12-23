@@ -14,6 +14,7 @@ pub type Dispatch = extern "C" fn(*const u8, usize) -> bool;
 pub struct Interaction {
     pub selection: Selection,
     pub scroll: f32,
+    pub song_edges: Option<[u32; 2]>,
     pub album_selection: HashMap<String, Selection>,
     pub shelves: HashMap<usize, f32>,
 }

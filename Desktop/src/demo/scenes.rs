@@ -15,6 +15,7 @@ pub fn run_demo() {
             ("measure-playing", |s| demo::benchmark::begin(s, "playing")),
             ("measure-browse", |s| demo::benchmark::begin(s, "browse")),
             ("playlist", playlist),
+            ("liked", |s| s.navigate("open", "liked")),
             ("playing", |s| {
                 playlist(s);
                 s.command(Command::Toggle);

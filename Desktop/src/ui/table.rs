@@ -1,10 +1,12 @@
 use super::{actions, icons::*, style::*};
 use crate::{
-    core::folded,
+    core::{folded, song_columns},
     model::{Item, Track},
     state::State,
 };
-use rune::{Color, El, GrowthSpec, TextHighlight, Tx, a11y::Action, col, el, row};
+use rune::{
+    Color, Cursor, El, GrowthSpec, Key, Phase, TextHighlight, Tx, a11y::Action, col, el, row,
+};
 use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -28,10 +30,13 @@ pub struct Table {
     artist: f32,
     plays: f32,
     duration: f32,
+    flexible: f32,
 }
 
+const DEFAULT_EDGES: [u32; 2] = [500, 750];
+
 impl Table {
-    pub fn new(kind: Kind, w: f32) -> Self {
+    pub fn new(s: &State, kind: Kind, w: f32) -> Self {
         let pad = if w < 640. { 12. } else { 24. };
         let number = if kind == Kind::Preview {
             0.
@@ -48,22 +53,21 @@ impl Table {
         } else {
             0.
         };
-        let album = if room >= 410. && matches!(kind, Kind::Playlist | Kind::Songs | Kind::Preview)
-        {
-            (room
-                * if added > 0. || kind == Kind::Songs {
-                    0.26
-                } else {
-                    0.37
-                })
-            .floor()
+        let (artist, album, flexible) = if kind == Kind::Songs {
+            let columns = song_columns(room, s.interaction.song_edges.unwrap_or(DEFAULT_EDGES));
+            (
+                columns.artist as f32,
+                columns.album as f32,
+                columns.flexible as f32,
+            )
+        } else if room >= 410. && matches!(kind, Kind::Playlist | Kind::Preview) {
+            (
+                0.,
+                (room * if added > 0. { 0.26 } else { 0.37 }).floor(),
+                0.,
+            )
         } else {
-            0.
-        };
-        let artist = if kind == Kind::Songs && room >= 460. {
-            (room * 0.245).floor()
-        } else {
-            0.
+            (0., 0., 0.)
         };
         let plays = if room >= 458. && matches!(kind, Kind::Album | Kind::Popular) {
             (room * 0.28).floor()
@@ -82,6 +86,7 @@ impl Table {
             artist,
             plays,
             duration,
+            flexible,
         }
     }
 
@@ -135,7 +140,88 @@ impl Table {
                 header = header.child(cell(key, name, width));
             }
         }
-        header.child(cell("duration", "Duration", self.duration))
+        header = header.child(cell("duration", "Duration", self.duration));
+        if self.flexible > 0. {
+            header = header
+                .child(self.divider(s, 0, "Title", self.title))
+                .child(self.divider(s, 1, "Artist", self.title + self.artist));
+        }
+        header
+    }
+
+    fn divider(&self, s: &State, i: usize, name: &'static str, x: f32) -> El {
+        let edges = s.interaction.song_edges.unwrap_or(DEFAULT_EDGES);
+        let (min, max) = if i == 0 {
+            (0, edges[1])
+        } else {
+            (edges[0], 1000)
+        };
+        let unit = self.flexible / 1000.;
+        let width = if i == 0 { self.title } else { self.artist };
+        let start = edges[i] as f32;
+        let request = s.request;
+        let adjust = move |s: &mut State, target: f32| {
+            if s.request == request {
+                let value = (target.round() as u32).clamp(min, max);
+                s.interaction.song_edges.get_or_insert(DEFAULT_EDGES)[i] = value;
+            }
+        };
+        let step = (8. / unit).max(1.);
+        el().key(format!("resize-{i}"))
+            .absolute(self.pad + self.number + x - 14., 0.)
+            .size(10., 36.)
+            .center()
+            .cursor(Cursor::ResizeColumn)
+            .disabled(min == max)
+            .focusable(min != max)
+            .focus_ring(1.5, 0., Color::WHITE)
+            .role("slider")
+            .label(format!("{name} column width"))
+            .a11y_value(format!("{width:.0} points"))
+            .range_value(
+                width as f64,
+                (width + (min as f32 - start) * unit) as f64,
+                (width + (max as f32 - start) * unit) as f64,
+            )
+            .range_step(8.)
+            .on_drag(move |s: &mut State, d, _| {
+                if d.phase == Phase::Down {
+                    d.data = start;
+                }
+                adjust(
+                    s,
+                    if d.cancelled() {
+                        d.data
+                    } else {
+                        d.data + d.dx / unit
+                    },
+                );
+            })
+            .on_key(move |s: &mut State, ev, _| {
+                let target = match ev.key {
+                    Key::Right | Key::Up => start + step,
+                    Key::Left | Key::Down => start - step,
+                    Key::Home => DEFAULT_EDGES[i] as f32,
+                    _ => return false,
+                };
+                adjust(s, target);
+                true
+            })
+            .a11y_actions(&[Action::Increment, Action::Decrement])
+            .on_a11y_action(move |s: &mut State, _, action, _| {
+                match action {
+                    Action::Increment => adjust(s, start + step),
+                    Action::Decrement => adjust(s, start - step),
+                    _ => return false,
+                }
+                true
+            })
+            .hover_group()
+            .child(
+                el().size(1., 20.)
+                    .fill(Color::srgb(0x414141))
+                    .group_fill(Color::WHITE),
+            )
     }
 
     pub fn body(self, s: &State, focused: bool) -> El {

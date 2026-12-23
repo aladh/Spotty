@@ -235,6 +235,7 @@ pub fn collection(s: &State, w: f32, focused: bool, playlist: bool) -> El {
         return page;
     }
     let table = Table::new(
+        s,
         if playlist {
             Kind::Playlist
         } else {

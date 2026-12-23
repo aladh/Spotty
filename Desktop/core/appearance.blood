@@ -29,3 +29,30 @@ pub fn heading(utf8: [u8], room: u64) -> u64 {
     let fitted = std.num.min(room, 4096u64) * 100 / (cells * 57)
     std.num.min(96u64, std.num.max(24u64, fitted))
 }
+
+// In the wide song table the dividers share only the space left after the
+// artwork, title and two credits can fit. Their positions are thousandths of
+// that flexible space, so resizing the window never loses a user's split.
+@repr(C) @derive(Copy)
+pub struct SongColumns {
+    pub title: u32
+    pub artist: u32
+    pub album: u32
+    pub flexible: u32
+}
+
+@export("spotty_song_columns")
+pub fn song_columns(room: u32, left: u32, right: u32) -> SongColumns {
+    let width = std.num.min(65535u32, room)
+    if width < 460 {
+        let album = if width >= 410 { width * 26 / 100 } else { 0u32 }
+        return SongColumns { title: width - album, artist: 0, album, flexible: 0 }
+    }
+    let flexible = width - (192 + 96 + 96)
+    let first = std.num.min(1000u32, left)
+    let second = std.num.max(first, std.num.min(1000u32, right))
+    let row = ui.tokens.Area.new(0, 0, width.to_u16(), 56)
+    let (title, tail) = row.split_left((192 + flexible * first / 1000).to_u16(), 0)
+    let (artist, album) = tail.split_left((96 + flexible * (second - first) / 1000).to_u16(), 0)
+    SongColumns { title: title.w.to_u32(), artist: artist.w.to_u32(), album: album.w.to_u32(), flexible }
+}

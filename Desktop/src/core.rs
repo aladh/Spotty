@@ -29,6 +29,31 @@ pub struct Stamp {
 
 const _: () = assert!(size_of::<Stamp>() == 32 && align_of::<Stamp>() == 8);
 
+#[repr(C)]
+#[derive(Default)]
+pub struct SongColumns {
+    pub title: u32,
+    pub artist: u32,
+    pub album: u32,
+    pub flexible: u32,
+}
+
+const _: () = assert!(size_of::<SongColumns>() == 16 && align_of::<SongColumns>() == 4);
+
+pub fn song_columns(room: f32, edges: [u32; 2]) -> SongColumns {
+    let width = room as u32;
+    // SAFETY: scalar arguments and a repr(C) result matching the generated header.
+    let sizes = unsafe { spotty_song_columns(width, edges[0], edges[1]) };
+    if success() && sizes.title + sizes.artist + sizes.album == width {
+        sizes
+    } else {
+        SongColumns {
+            title: width,
+            ..Default::default()
+        }
+    }
+}
+
 pub fn admit(displayed: Stamp, live: Stamp, enabled: bool) -> bool {
     // SAFETY: both repr(C) stamps remain borrowed for the duration of the call.
     let accepted = unsafe { spotty_admit(&displayed, &live, enabled) };
@@ -38,6 +63,7 @@ pub fn admit(displayed: Stamp, live: Stamp, enabled: bool) -> bool {
 unsafe extern "C" {
     fn spotty_admit(displayed: *const Stamp, live: *const Stamp, enabled: bool) -> bool;
     fn spotty_surface(rgb: u32) -> u32;
+    fn spotty_song_columns(room: u32, left: u32, right: u32) -> SongColumns;
     fn spotty_heading(utf8: *const u8, len: usize, room: u64) -> u64;
     fn spotty_navigate(input: *const u8, len: usize, output: *mut u8, capacity: usize) -> u64;
     fn spotty_project(

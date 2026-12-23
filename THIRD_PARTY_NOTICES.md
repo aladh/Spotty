@@ -212,3 +212,13 @@ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
 STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
 IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
+## Rune and Blood
+
+The Spotty desktop uses [Rune](https://github.com/anomalyco/rune) and
+[Blood](https://github.com/anomalyco/blood), including Blood's UI tokens
+and authority packages. The application includes the locked desktop dependency
+list, licenses, third-party notices and font attributions in
+`Contents/Resources/DesktopNotices.md`. Its companion `DesktopNotices.json` records
+the locked Apple Silicon normal and build dependencies, package sources, input
+checksums and hashes of the original license texts. `Desktop/notices.py` generates both.

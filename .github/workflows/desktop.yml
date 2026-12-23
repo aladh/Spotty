@@ -1,0 +1,124 @@
+name: Desktop
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Rune and Blood on Apple Silicon
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "27.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select Xcode and pinned desktop toolchains
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.app
+          python3 Scripts/check_native_environment.py > "$RUNNER_TEMP/spotty-machine.txt"
+          git rev-parse HEAD >> "$RUNNER_TEMP/spotty-machine.txt"
+          sysctl hw.model hw.memsize hw.logicalcpu >> "$RUNNER_TEMP/spotty-machine.txt"
+          cat "$RUNNER_TEMP/spotty-machine.txt"
+          ./Desktop/ci-toolchain.sh
+      - name: Test Blood, the C interface and Rune interaction
+        working-directory: Desktop
+        run: |
+          (cd core && blood pkg fetch && blood check && blood test --release)
+          git diff --exit-code -- core/package.lock
+          cargo fmt --all --check
+          cargo clippy --locked --lib -- -D warnings
+          cargo clippy --locked --features demo --all-targets -- -D warnings
+          cargo test --locked --features demo --lib
+          cargo test --locked --features demo --test wire
+      - name: Build and validate the production app without launching it
+        id: bundle
+        env:
+          SPOTTY_SIGNING_IDENTITY: "-"
+        run: |
+          ./Scripts/archive-app.sh
+          ./Scripts/validate-app.sh --local
+          du -sk Spotty.app Spotty.app/Contents/Frameworks/libspotty_desktop.dylib
+          python3 - <<'PYTHON'
+          import json, stat, zipfile
+          from pathlib import Path
+
+          archive, = Path("dist").glob("Spotty-*.zip")
+          with zipfile.ZipFile(archive) as bundle:
+              files = {e.filename: e.file_size for e in bundle.infolist()
+                       if e.filename.startswith("Spotty.app/") and stat.S_ISREG(e.external_attr >> 16)}
+          sizes = dict(archive_bytes=archive.stat().st_size, regular_file_bytes=sum(files.values()),
+                       executable_bytes=files["Spotty.app/Contents/MacOS/Spotty"], file_count=len(files),
+                       renderer_bytes=files["Spotty.app/Contents/Frameworks/libspotty_desktop.dylib"])
+          print("SPOTTY_SIZE", json.dumps(sizes, sort_keys=True))
+          Path("dist/size.json").write_text(json.dumps(sizes, indent=2) + "\n")
+          PYTHON
+          cp "$RUNNER_TEMP/spotty-machine.txt" dist/environment.txt
+      - name: Compare Home and playlist scenes when WindowServer is available
+        shell: /bin/zsh -e {0}
+        env:
+          SPOTTY_PREBUILT_DESKTOP: "1"
+        run: |
+          if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
+            project_root="$PWD"
+            source Scripts/swiftpm-env.sh
+            python3 Scripts/compare_desktop_ci.py
+          else
+            echo "::notice::No Aqua login session. No macOS CPU or memory samples collected."
+          fi
+      - name: Save Mac measurements
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        with:
+          name: desktop-measurements
+          path: |
+            dist/size.json
+            dist/environment.txt
+            .build/scene-comparison/display/hosted-display*.json
+            .build/scene-comparison/summary.json
+            .build/scene-comparison/run.*/summary.json
+            .build/scene-comparison/run.*/*-paused.json
+            .build/scene-comparison/run.*/*-playing.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Render isolated scenes
+        id: scenes
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        timeout-minutes: 5
+        working-directory: Desktop
+        run: |
+          # Reuse the build from the wire tests. Debug assertions are valuable
+          # for catching paint and layout regressions in the fixture scenes.
+          cargo build --locked --features demo --bin spotty-demo
+          mkdir -p target/scenes
+          capture_scene() {
+            local output="target/scenes/$2.png"
+            target/debug/spotty-demo --snap "$output" --scene "$1" --size "$3" --scale "$4"
+            test -s "$output"
+          }
+          for scene in playlist home artist album search liked queue history devices signed-out; do
+            capture_scene "$scene" "$scene" 1220x780 1
+          done
+          capture_scene playlist playlist-wide 1728x1080 1
+          capture_scene playlist playlist-retina 1220x780 2
+          capture_scene queue queue-retina 960x640 2
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: "!cancelled() && steps.scenes.outcome == 'success'"
+        with:
+          name: desktop-scenes
+          path: Desktop/target/scenes
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: spotty-desktop
+          path: Desktop/target/package/release
+          if-no-files-found: error
+          retention-days: 2

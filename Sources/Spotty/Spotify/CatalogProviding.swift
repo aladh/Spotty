@@ -27,7 +27,7 @@ final class CatalogSessionAvailability {
     /// Desktop observation preserves the runtime's revision, including transitions skipped by
     /// the bounded publication stream. It must not reconstruct lifetime from visible Booleans.
     func apply(_ value: CatalogSessionSnapshot) {
-        snapshot = value
+        if snapshot != value { snapshot = value }
     }
 
     func requestIdentity(requestID: UInt64) -> AccountScopedRequestIdentity {

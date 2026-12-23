@@ -65,7 +65,7 @@ extension BrowsingFixtures {
     func artistReleases(index: Int) -> [CatalogItem] {
         let kinds: [CatalogArtistReleaseKind] = [.album, .single, .ep, .compilation]
         return (0..<(index == 4 ? 0 : 12)).map { offset in
-            let uri = "spotify:album:syntheticArtistRelease\(index)x\(offset)"
+            let uri = "spotify:album:syntheticRelease\(index)x\(offset)"
             return CatalogItem(
                 id: uri, uri: uri, title: Self.albumName(at: offset),
                 subtitle: "\(2026 - offset / 3) • \(kinds[offset % kinds.count].label)",

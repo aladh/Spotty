@@ -18,9 +18,9 @@ while using macOS controls for input, selection, focus, and windowing.
   and ongoing cost. This principle never relaxes account/privacy/session safety, playback and
   lifetime correctness, truthful state, Spotify familiarity, or native macOS interaction.
 - Spotty is a focused native macOS client for personal Spotify Premium use; macOS is its only
-  target. Use SwiftUI and AppKit for Spotify-familiar surfaces and native interaction. Do not add
-  a WebView, Chromium runtime,
-  cross-platform shell, or second UI framework. Do not add a supported Spotify API fallback.
+  target. [Rune and Blood](../architecture/adrs/ADR-011-rune-blood-desktop.md) share one native
+  desktop backed by AppKit and Metal. Ship only the native Mac host. Exclude cross-platform
+  application shells, WebViews, Chromium, a second window owner and supported Spotify API fallbacks.
 - Match the official Spotify desktop app as closely as practical for supported workflows:
   artwork-led headers, dense
   track tables, a right Queue/Connect rail, and a full-width player shelf. The app is dark-only,

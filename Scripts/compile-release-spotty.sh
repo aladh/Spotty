@@ -28,6 +28,7 @@ python3 "$project_root/Scripts/playback_module_cache.py" "$project_root/.build" 
     --configuration release
 spotty_ci_timings_finish 0
 
+export SPOTTY_DESKTOP_ONLY=1
 swift_arguments=(
     --disable-sandbox
     --package-path "$project_root"

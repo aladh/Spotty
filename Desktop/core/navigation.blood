@@ -1,0 +1,152 @@
+// The window owns history and interaction, never credentials or catalog authority.
+// Entries contain only small presentation values. Rows stay with the catalog.
+@derive(std.Json)
+priv struct Page {
+    uri: str
+    column: str = "source"
+    reverse: bool = false
+    filter_open: bool = false
+    filter: str = ""
+    category: str = "All"
+    expanded: bool = false
+    release: str = "All"
+    by_name: bool = false
+    grid: bool = false
+}
+
+@derive(std.Json)
+priv struct Window {
+    page: Page
+    back: Vec<str> = []
+    forward: Vec<str> = []
+    saved: Vec<Page> = []
+    search: str = ""
+    panel: str = ""
+    history: bool = false
+    folders: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct Input {
+    window: Window
+    event: str
+    value: str
+}
+
+priv const HISTORY_LIMIT: u64 = 100
+
+priv fn fresh(uri: str) -> Page {
+    if uri.starts_with("spotify:playlist:") {
+        return Page { uri: uri.clone(), column: "added", reverse: true }
+    }
+    Page { uri: uri.clone() }
+}
+
+priv fn replace_page(mut w: Window, uri: str) {
+    let next = fresh(uri)
+    let saved: Vec<Page> = []
+    for page in w.saved {
+        if page.uri == uri {
+            next = page.clone()
+        } else {
+            saved.push(page.clone())
+        }
+    }
+    if saved.len() >= HISTORY_LIMIT {
+        saved = saved.slice(1, saved.len())
+    }
+    saved.push(w.page.clone())
+    w.saved = move saved
+    w.page = move next
+}
+
+priv fn open_page(mut w: Window, uri: str) {
+    if uri == w.page.uri { return }
+    w.back.push(w.page.uri.clone())
+    if w.back.len() > HISTORY_LIMIT {
+        w.back = w.back.slice(1, w.back.len())
+    }
+    w.forward.clear()
+    replace_page(mut w, uri)
+}
+
+priv fn toggle_folder(mut w: Window, id: str) {
+    if w.folders.contains(id) {
+        w.folders = w.folders.filter { key => key != id }
+    } else {
+        w.folders.push(id.clone())
+    }
+}
+
+priv fn sort_by(mut page: Page, column: str) {
+    if column == page.column {
+        page.reverse = !page.reverse
+    } else {
+        page.column = column.clone()
+        page.reverse = column == "added" || column == "plays"
+    }
+}
+
+priv fn search(mut w: Window, query: str) {
+    open_page(mut w, "search")
+    w.search = query.clone()
+    if query.trim().is_empty() { w.page.category = "All" }
+}
+
+priv fn step(mut w: Window, event: str, value: str) {
+    match event {
+        "open" => open_page(mut w, value)
+        "link" => {
+            let uri = resource(value)
+            if !uri.is_empty() { open_page(mut w, uri) }
+        }
+        "back" => {
+            let uri = w.back.pop() ?? ""
+            if uri.is_empty() { return }
+            w.forward.push(w.page.uri.clone())
+            replace_page(mut w, uri)
+        }
+        "forward" => {
+            let uri = w.forward.pop() ?? ""
+            if uri.is_empty() { return }
+            w.back.push(w.page.uri.clone())
+            replace_page(mut w, uri)
+        }
+        "search" => search(mut w, value)
+        "category" => w.page.category = value.clone()
+        "sort" => sort_by(mut w.page, value)
+        "filter" => {
+            w.page.filter_open = true
+            w.page.filter = value.clone()
+        }
+        "escape" => {
+            if w.page.filter.is_empty() { w.page.filter_open = false }
+            else { w.page.filter = "" }
+        }
+        "blur" => {
+            if w.page.filter.is_empty() { w.page.filter_open = false }
+        }
+        "expand" => w.page.expanded = !w.page.expanded
+        "release" => w.page.release = value.clone()
+        "by_name" => w.page.by_name = !w.page.by_name
+        "grid" => w.page.grid = !w.page.grid
+        "panel" => w.panel = if w.panel == value { "" } else { value.clone() }
+        "queue_tab" => w.history = value == "history"
+        "folder" => toggle_folder(mut w, value)
+        "reset" => w = Window { page: fresh("home") }
+        _ => {}
+    }
+}
+
+// Caller owns both buffers. A short output returns the needed size without
+// writing a prefix. The pure transition is safe to repeat with a larger buffer.
+@export("spotty_navigate")
+pub fn navigate(input: [u8], mut output: [u8]) -> u64 {
+    let request: Input = std.json.decode(std.text.from_utf8_slice(input) ?? "") ?? return 0
+    step(mut request.window, request.event, request.value)
+    let encoded = std.json.encode(request.window)
+    if output.len() >= encoded.len() {
+        for i in 0..encoded.len() { output[i] = encoded.byte(i) }
+    }
+    encoded.len()
+}

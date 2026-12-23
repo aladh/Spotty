@@ -201,7 +201,7 @@ final class BrowsingRun {
 
     private func prepare() async throws {
         if launch.guiTestHost != true {
-            try verifyNetworkSandbox()
+            try Self.verifyNetworkSandbox()
             networkSandboxVerified = true
         }
         for _ in 0..<200 {
@@ -378,7 +378,7 @@ final class BrowsingRun {
 
     /// Verify the operating-system guard before constructing any browsing workload. An
     /// accidental network transport could not open a socket in this process.
-    private func verifyNetworkSandbox() throws {
+    static func verifyNetworkSandbox() throws {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         if descriptor < 0 {
             guard errno == EPERM || errno == EACCES else { throw BrowsingFailure.checkpoint("network-sandbox") }
@@ -524,7 +524,21 @@ public enum BrowsingHarnessApplication {
     @MainActor
     public static func run() {
         do {
-            _ = try BrowsingLaunch.read()
+            if Bundle.main.bundleIdentifier == "dev.spotty.scene-comparison" {
+                try DesktopComparison.run()
+                return
+            }
+            let (launch, scenario) = try BrowsingLaunch.read()
+            if Bundle.main.object(forInfoDictionaryKey: "SpottyDesktopDemo") as? Bool == true {
+                guard !launch.automated, launch.guiTestHost != true, let desktop = DesktopApplication() else {
+                    throw BrowsingFailure.invalidScenario
+                }
+                NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+                let run = try BrowsingRun(launch: launch, scenario: scenario)
+                let host = DesktopHost(player: run.player, output: desktop.output, start: { run.start() })
+                guard desktop.launch(host) else { throw BrowsingFailure.checkpoint("desktop.launch") }
+                return
+            }
         } catch {
             FileHandle.standardError.write(Data(("Browsing harness: \(error.localizedDescription)\n").utf8))
             exit(2)

@@ -222,7 +222,7 @@ if [[ "$check_phase" != tests ]]; then
     swift_arguments+=("${spotty_swiftc_warnings_as_errors[@]}")
 
     spotty_ci_timings_start "swift.shipping-$build_configuration.build"
-    SPOTTY_BUILD_BROWSING_HARNESS=0 swift build "${swift_arguments[@]}"
+    SPOTTY_DESKTOP_ONLY=1 SPOTTY_BUILD_BROWSING_HARNESS=0 swift build "${swift_arguments[@]}"
     spotty_ci_timings_finish 0
 fi
 

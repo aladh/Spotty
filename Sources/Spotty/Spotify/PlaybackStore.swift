@@ -97,16 +97,21 @@ final class PlaybackStore {
         let route = commandRoute
         synchronizeCatalogMetadata()
         let runtime = runtime
-        let accepted = SessionRuntimeActor.sync {
-            guard runtime.accountEpoch == epoch else { return false }
-            if checksPlaybackLifetime {
-                guard runtime.engineGeneration == generation, runtime.commandRoute == route else { return false }
+        // Capture the immediate presentation in the same transition as admission.
+        // A local pause can start a position refresh. Its result belongs to the
+        // subscription and must not replace the command's synchronous snapshot.
+        let (accepted, presentation) = SessionRuntimeActor.sync {
+            let accepted =
+                runtime.accountEpoch == epoch
+                && (!checksPlaybackLifetime
+                    || (runtime.engineGeneration == generation && runtime.commandRoute == route))
+            if accepted {
+                operation(runtime)
+                runtime.publish()
             }
-            operation(runtime)
-            runtime.publish()
-            return true
+            return (accepted, runtime.presentation())
         }
-        apply(SessionRuntimeActor.sync { runtime.presentation() })
+        apply(presentation)
         if !accepted, reportsStale {
             feedback.informational("The playback session changed. Try again.")
         }

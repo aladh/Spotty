@@ -1,0 +1,9 @@
+test "control rights expire on account, session, track and route replacement" {
+    let shown = Stamp { account: 3, revision: 5, player: 7, request: 9 }
+    assert admit(shown, shown, true)
+    assert !admit(shown, shown, false)
+    assert !admit(shown, Stamp { player: 8, ..shown }, true)
+    assert !admit(shown, Stamp { account: 4, ..shown }, true)
+    assert !admit(shown, Stamp { revision: 6, ..shown }, true)
+    assert !admit(shown, Stamp { request: 10, ..shown }, true)
+}

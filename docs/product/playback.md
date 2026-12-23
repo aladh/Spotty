@@ -72,11 +72,11 @@ renders decoded PCM; see [engine ownership](../architecture/playback-engine-owne
 - Use a Spotify-styled native slider with keyboard/VoiceOver adjustment and elapsed/total
   description. Authoritative snapshots drive idle position. Dragging owns the thumb and commits
   once; track/account/engine/owner changes reject obsolete gestures. Disabled playback cannot seek.
-- Interpolate confirmed playing progress with [Core Animation](../../Sources/Spotty/Views/PlaybackProgressDrawing.swift),
-  without per-frame SwiftUI layout. Small drift leaves animation running; larger drift eases to
-  correction. Pause, seek, and track/owner changes re-anchor immediately. During interaction the native
-  slider owns position/commit; interpolation neither
-  changes playback state nor sends seeks.
+- [Interpolate confirmed playback](../../Desktop/src/state.rs) without per-frame catalog layout.
+  During playback, ignore drift up to 250 ms. Ease corrections through two seconds of drift
+  over 600 ms. Larger jumps, pause, seek and track or owner changes re-anchor immediately.
+  The slider owns position and commit during interaction.
+  Interpolation never changes playback state or sends seeks.
 - Shuffle is one on/off control with persistent fewer-repeats policy. No style picker: Connect has
   no shuffle-style parameter.
 - Repeat cycles off → queue → track → off using the reducer's raw context/track flags. Send only

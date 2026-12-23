@@ -1,0 +1,30 @@
+priv fn row_at(start: u64, added: i64) -> Row {
+    Row { title: start, artist: start + 2, album: start + 4, end: start + 6,
+          millis: 1234, added: added, plays: 20 }
+}
+
+test "stable display order including duplicate labels, separate fields, invalid slices" {
+    let rows = [row_at(0, 1), row_at(6, 4), row_at(12, 4)]
+    let keys = "abcdefxyefzzabcdef"
+    let out: [u64; 3] = [0, 0, 0]
+    assert project(rows, keys, "", 4, true, mut out) == 3
+    assert out[0] == 1 && out[1] == 2 && out[2] == 0
+    assert project(rows, keys, "ab", 1, true, mut out) == 2
+    assert out[0] == 0 && out[1] == 2
+    assert project(rows, keys, "bc", 0, false, mut out) == 0
+    assert project(rows, keys, "ef", 0, false, mut out) == 3
+    assert project(rows, "a", "", 0, false, mut out) == std.u64.MAX
+}
+
+test "range follows anchor, command-click toggles, context preserves existing batch" {
+    let flags: [u8; 5] = [0, 0, 0, 0, 0]
+    let a = select(mut flags, 3, std.u64.MAX, Modifiers {})
+    assert a == 3
+    assert select(mut flags, 1, a, Modifiers { extend: true }) == 3
+    assert flags[0] == 0 && flags[1] == 1 && flags[2] == 1 && flags[3] == 1 && flags[4] == 0
+    assert select(mut flags, 2, a, Modifiers { menu: true }) == 3
+    assert flags[1] == 1 && flags[2] == 1 && flags[3] == 1
+    assert select(mut flags, 2, a, Modifiers { toggle: true }) == 2
+    assert flags[2] == 0 && flags[1] == 1
+    assert select(mut flags, 5, a, Modifiers {}) == std.u64.MAX
+}

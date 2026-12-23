@@ -8,7 +8,8 @@ Product contracts define behavior, ADRs record decisions, and development guides
 
 ## Development
 
-- [Setup](development/setup.md): prerequisites and app/engine toolchains.
+- [Setup](development/setup.md) covers the app and playback engine prerequisites.
+- [Rune and Blood](../Desktop/README.md) covers desktop builds, interaction tests and measurements.
 - [Development signing](development/signing.md): signing identities and credential recovery.
 - [Generated local state](development/local-state.md): build outputs and artwork regeneration.
 - [Build and verification](development/verification.md): launch, formatting, tests, and diagnostics.

@@ -38,6 +38,12 @@ final class SearchStore {
     }
     var isEmpty: Bool { tracks.isEmpty && albums.isEmpty && artists.isEmpty && playlists.isEmpty }
 
+    /// A newly typed term must not inherit rows from its predecessor during debounce.
+    func isDisplayingResults(for term: String) -> Bool {
+        let query = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !query.isEmpty && session.isAvailable && admittedQuery == query && admittedSession == session.snapshot
+    }
+
     /// Empty results are meaningful only after this query has completed. Debounce still
     /// preserves existing rows, but must not briefly label an unrequested query "No results".
     func isAwaitingResults(for term: String) -> Bool {

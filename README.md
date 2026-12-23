@@ -57,5 +57,5 @@ trademarks, or private interfaces. Review Spotify's [Developer Policy](https://d
 before considering distribution. Credits and dependency notices are in [NOTICE](NOTICE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-[Build from source](docs/development/setup.md#fresh-clone) · [Documentation](docs/README.md) ·
+[Build from source](docs/development/setup.md#fresh-clone) · [Rune and Blood desktop](Desktop/README.md) · [Documentation](docs/README.md) ·
 [Report a security issue privately](SECURITY.md)

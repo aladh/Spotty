@@ -16,9 +16,9 @@ final class DesktopComparison {
     let feedback: TransientFeedbackPresenter
     let player: PlaybackStore
     private static var instance: DesktopComparison?
-    // Leave room for the menu bar, Dock and whichever window frame is taller
-    // on the Mac runner. Measure the view, not the outer frame.
-    private static let target = NSSize(width: 1220, height: 672)
+    // The default CI screen is smaller than SwiftUI's 706-point minimum.
+    // Hosted CI selects the same display mode as the GUI regression first.
+    private static let target = NSSize(width: 1220, height: 780)
 
     private init(artwork: URL) throws {
         guard let resources = Bundle.main.resourceURL else { throw BrowsingFailure.invalidScenario }
@@ -157,6 +157,9 @@ final class DesktopComparison {
                     frame.origin.y -= target.height - size.height
                     frame.size.height += target.height - size.height
                     window.setFrame(frame, display: true)
+                } else if window.screen?.visibleFrame.contains(window.frame) != true {
+                    stable = 0
+                    window.center()
                 } else {
                     stable += 1
                 }
@@ -264,7 +267,9 @@ final class DesktopComparison {
                 playlistLoaded == phase.playlist,
                 window.isVisible, window.occlusionState.contains(.visible)
             else { throw BrowsingFailure.checkpoint("comparison.visibility-or-playback") }
-            guard window.contentView?.bounds.size == Self.target, window.backingScaleFactor == scale else {
+            guard window.contentView?.bounds.size == Self.target, window.backingScaleFactor == scale,
+                window.screen?.visibleFrame.contains(window.frame) == true
+            else {
                 throw BrowsingFailure.checkpoint("comparison.geometry")
             }
             samples.append(

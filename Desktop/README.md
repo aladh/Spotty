@@ -3,10 +3,9 @@
 [Architecture decision](../docs/architecture/adrs/ADR-011-rune-blood-desktop.md) ·
 [Product contracts](../docs/product/README.md) · [Safe testing](../docs/product/safe-testing.md)
 
-The packaged app starts the window in this directory. Rune provides the native scene and
-input system. Blood compiles the window and interaction logic into a static library linked
-into the renderer. Its `ui.tokens` and `ui.authority` packages supply text measurement,
-contrast checks and validation for delayed actions. Swift supplies the live services.
+Rune owns the native window and input. The renderer links Blood's static library for
+navigation, selection, sorting and playback intent. Its `ui.tokens` and `ui.authority`
+packages handle layout, text measurement, contrast and delayed actions. Swift supplies services.
 
 ## Window layouts
 
@@ -14,10 +13,9 @@ contrast checks and validation for delayed actions. Swift supplies the live serv
 [Queue at the minimum size, 960 × 640](../Assets/RuneQueue.png) ·
 [Previous Mac window](../Assets/PlaylistScreenshot.jpg)
 
-The two Rune images use the same synthetic playlist and playback state. They are direct
-scene captures at 1× without system window decorations. The playlist keeps the same
-56-point rows as the previous scene. Opening the queue at the minimum width reduces
-the cover size and leaves the title and duration columns visible.
+The 1× Rune captures show the same synthetic playlist without window decorations.
+At minimum width, opening the queue shrinks the cover and preserves 56-point rows
+with titles and durations.
 In wide Liked Songs and Search song tables, drag the header dividers or focus
 one and use the arrow keys. Home on either divider restores both default widths.
 Blood's `ui.tokens.Area` splits the available width once for both headers and rows.
@@ -88,8 +86,7 @@ cargo test --locked --features demo --lib
 cargo test --locked --features demo --test wire
 ```
 
-The input tests send pointer and keyboard events to a Rune runtime. The wire test exchanges
-real Swift and Rust messages in both directions.
+These tests cover Rune pointer and keyboard input and bidirectional Swift–Rust messages.
 
 On macOS, run the service adapter tests against synthetic artist, release and playback data.
 The [verification wrapper](../docs/development/verification.md) selects the full Swift package
@@ -105,35 +102,32 @@ wrong paint data when switching between several virtual lists
 `retained-paint` on a future revision, run `search_to_discography_with_both_rails_visible`
 and compare the same scenes and CPU samples.
 
-To inspect a rendered scene, build the fixture-only executable. It has no service host, Spotify login
-or audio. Its fixture art comes from the repository's synthetic browsing harness.
+The standalone renderer uses the browsing harness artwork without services, Spotify login or audio.
 
 ```bash
 cargo build --locked --release --features demo --bin spotty-demo
 target/release/spotty-demo --scene playlist --snap target/playlist.png --size 1220x780 --scale 1
 ```
 
-See [scenes.rs](src/demo/scenes.rs) for other states. Omit `--snap` for a window. On a Linux
-test host use a C compiler, X11 development libraries, fontconfig, and a display for window
-tests. The standalone executable is a development tool. The app targets Apple Silicon.
+See [scenes.rs](src/demo/scenes.rs) for other states. Omit `--snap` for a window.
+Linux renderer tests need a C compiler, X11 development libraries, fontconfig and a
+display for window tests. The app targets Apple Silicon.
 
 ## Compare performance
 
-On a Mac with a visible desktop and the [Demo signing identity](../docs/development/signing.md),
-run `./compare.sh`. Leave the window visible. This builds a separate sandboxed executable
-and runs both scenes in fresh processes with the same synthetic services. It samples
-Home while paused, invokes Play/Pause from the app menu and samples Home while playing.
-It then opens the same 1,000-song playlist, samples it while playing, invokes Play/Pause
-again and samples the paused table. Each phase lasts 10 seconds after warm-up. The
-harness checks the visible 1220 × 672 content area, display scale, playlist load state
-and simulated playback at every sample. Both playlist phases include retained Home data.
-The summary and per-run samples are under `../.build/scene-comparison/`.
-The Desktop workflow runs three pairs and saves the measured app sizes and
-available samples in `desktop-measurements`. Only use runs with both renderer
-entries in that run's `summary.json`. The top-level summary repeats the most
-recent pair and is only published after both processes complete with matching
-window sizes and display scales. The separate
-`desktop-scenes` artifact contains 1× images from the fixture executable.
+On macOS with the [Demo signing identity](../docs/development/signing.md), run
+`./compare.sh` and keep each window visible. Separate processes launch the two
+scenes with identical sandboxed services. The app menu toggles simulated playback
+on Home (paused then playing) and a 1,000-song playlist (playing then paused).
+Playlist measurements include retained Home data. Each phase warms up for three seconds,
+then samples for ten, checking the visible 1220 × 780 view, scale, playlist and playback.
+The entire window must fit on screen. Only GitHub-hosted Mac CI temporarily selects a
+larger display mode and verifies restoration through the GUI regression helper.
+
+Under `../.build/scene-comparison/`, use only runs with both entries in their
+`summary.json`. The top-level summary repeats the latest matching pair.
+The Desktop workflow saves three pairs and package sizes in `desktop-measurements`
+and 1× fixture images in `desktop-scenes`.
 
 To isolate rendering, build the release demo above and run `python3 measure.py` on a visible
 display. This measures the standalone process on a 1,000-row playlist, including a scripted

@@ -11,6 +11,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import compare_desktop_ci
+
 
 class SceneComparison(unittest.TestCase):
     def setUp(self):
@@ -18,6 +20,30 @@ class SceneComparison(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.summary = self.root / "summary.json"
+
+    def test_local_runs_cannot_request_a_display_change(self):
+        with patch.dict("os.environ", {}, clear=True), self.assertRaisesRegex(ValueError, "GitHub-hosted"):
+            compare_desktop_ci.compare(self.root)
+        self.assertFalse((self.root / ".build").exists())
+
+    def test_failed_pair_stops_trials_and_restores_the_display(self):
+        with patch.object(compare_desktop_ci, "gui") as gui, contextlib.redirect_stdout(io.StringIO()):
+            gui.bounded_command.side_effect = [None, RuntimeError("scene failed")]
+            gui.restore_display_guardian.return_value = {"verified": True}
+            with self.assertRaisesRegex(RuntimeError, "scene failed"):
+                compare_desktop_ci.compare(self.root)
+            self.assertEqual(gui.bounded_command.call_count, 2)
+            gui.restore_display_guardian.assert_called_once_with(
+                gui.start_display_guardian.return_value, self.root, self.root / ".build/scene-comparison/display",
+                gui.compile_display_guardian.return_value)
+
+    def test_three_complete_pairs_still_require_verified_restoration(self):
+        with patch.object(compare_desktop_ci, "gui") as gui, contextlib.redirect_stdout(io.StringIO()):
+            gui.restore_display_guardian.return_value = {"verified": False, "failure": "unexpected mode"}
+            with self.assertRaisesRegex(RuntimeError, "unexpected mode"):
+                compare_desktop_ci.compare(self.root)
+            self.assertEqual(gui.bounded_command.call_count, 3)
+            gui.restore_display_guardian.assert_called_once()
 
     def compare(self, renderer, text, *, exit_code=0, timeout=False):
         app = self.root / "SceneComparison.app"

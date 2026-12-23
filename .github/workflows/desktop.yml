@@ -62,14 +62,14 @@ jobs:
           PYTHON
           cp "$RUNNER_TEMP/spotty-machine.txt" dist/environment.txt
       - name: Compare Home and playlist scenes when WindowServer is available
+        shell: /bin/zsh -e {0}
         env:
           SPOTTY_PREBUILT_DESKTOP: "1"
         run: |
           if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
-            for trial in 1 2 3; do
-              echo "Home and playlist pair $trial"
-              ./Desktop/compare.sh
-            done
+            project_root="$PWD"
+            source Scripts/swiftpm-env.sh
+            python3 Scripts/compare_desktop_ci.py
           else
             echo "::notice::No Aqua login session. No macOS CPU or memory samples collected."
           fi
@@ -81,6 +81,7 @@ jobs:
           path: |
             dist/size.json
             dist/environment.txt
+            .build/scene-comparison/display/hosted-display*.json
             .build/scene-comparison/summary.json
             .build/scene-comparison/run.*/summary.json
             .build/scene-comparison/run.*/*-paused.json

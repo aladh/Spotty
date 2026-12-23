@@ -113,12 +113,19 @@ impl Table {
             if active && key != "source" {
                 button = button.child(glyph(if page.reverse { &DESC } else { &UP }, 13., green()));
             }
-            let direction = if active && !page.reverse {
-                "descending"
+            let spoken = if key == "source" {
+                "track number"
             } else {
-                "ascending"
+                name
             };
-            hit(button, format!("Sort by {name} {direction}"), true)
+            if active {
+                button = button.a11y_value(if page.reverse {
+                    "Sorted descending"
+                } else {
+                    "Sorted ascending"
+                });
+            }
+            hit(button, format!("Sort by {spoken}"), true)
                 .on_press(move |s: &mut State| s.navigate("sort", key))
         };
         let mut header = row()
@@ -242,6 +249,10 @@ impl Table {
                 |s: &State, i| Cow::Owned(row_key("row", &s.track(i).id)),
                 move |s, i| self.line(s, i, focused),
             )
+            // Fixed-height songs only need half a viewport on either side.
+            // Staying within Rune's immediate band avoids another commit to
+            // populate an offscreen tail after a large jump.
+            .virtual_overscan(0.5, 0.1)
             .virtual_rows_version((s.account, s.projection))
             .virtual_row_labels(|s: &State, i| Cow::Borrowed(&s.track(i).title))
     }
@@ -269,11 +280,12 @@ impl Table {
         };
         let time = duration(seconds);
         let access = format!(
-            "{}. {}, {}, {}{}",
+            "{}. {}, {}, {}{}{}",
             i + 1,
             t.title,
             t.artist,
             spoken_duration(seconds),
+            spoken_current(current, s.player.playing),
             if unavailable { ", Unavailable" } else { "" }
         );
         let stamp = s.stamp();
@@ -338,7 +350,11 @@ impl Table {
                 .size(40., 40.)
                 .center()
                 .fill(Color::BLACK.alpha(0.56))
-                .child(icon)
+                .child(if plan.enabled || s.player.pending {
+                    icon
+                } else {
+                    icon.opacity(0.45)
+                })
                 .group_opacity(0., 1.);
             s.image(t.artwork.as_deref(), 40., 40., 4.).child(overlay)
         } else {

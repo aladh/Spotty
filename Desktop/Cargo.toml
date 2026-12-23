@@ -21,7 +21,8 @@ demo = ["rune/tooling", "rune/jpeg", "rune/png", "rune/x11"]
 # fixed. The two-rail navigation test exercises multiple virtual lists.
 rune = { git = "https://github.com/anomalyco/rune", rev = "080b6271e3f0d3e15b2d7c0a718265217a6a8084", default-features = false, features = [
     "accessibility", "cpu-boot", "embedded-sans", "icons", "macos-standard-menus",
-    "metal-backend", "metal-wgsl-compiler", "partial-damage",
+    # Spotty uses Rune's bundled Metal pipelines and has no custom shaders.
+    "metal-backend", "partial-damage",
     "svg", "text-edit", "virtual-list",
 ] }
 serde = { version = "1", features = ["derive"] }
@@ -30,5 +31,6 @@ unicode-normalization = "0.1"
 time = { version = "0.3", default-features = false }
 
 [profile.release]
+opt-level = "s"
 strip = "symbols"
 lto = "thin"

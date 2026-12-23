@@ -50,6 +50,14 @@ pub fn secondary(content: impl Into<String>) -> El {
     label(content, 14., 400., gray())
 }
 
+pub fn spoken_current(current: bool, playing: bool) -> &'static str {
+    match (current, playing) {
+        (false, _) => "",
+        (true, false) => ", Current track, paused",
+        (true, true) => ", Current track, playing",
+    }
+}
+
 pub fn glyph(shape: &'static Icon, size: f32, color: Color) -> El {
     icon(shape, size).color(color).a11y_hidden()
 }

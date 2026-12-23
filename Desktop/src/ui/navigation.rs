@@ -300,7 +300,12 @@ fn library_row(s: &State, i: usize, focused: bool) -> El {
         .center_y()
         .role("listitem")
         .position_in_set(i + 1, s.library_rows.len())
-        .label(format!("{}, {}", entry.title, entry.caption))
+        .label(format!(
+            "{}, {}{}",
+            entry.title,
+            entry.caption,
+            if current { ", Current playlist" } else { "" }
+        ))
         .cursor(Cursor::Pointer)
         .focusable(true)
         .focus_on_press()

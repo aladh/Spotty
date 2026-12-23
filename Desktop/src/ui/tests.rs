@@ -665,3 +665,31 @@ fn resize_song_columns_by_pointer_and_keyboard_without_sorting() {
     assert_eq!(rt.find("resize-0").unwrap().0, x);
     assert_eq!(rt.state.order, order);
 }
+
+#[test]
+fn accessibility_tree_reports_current_track_and_actual_sort_order() {
+    let mut rt = window();
+    press(&mut rt, "quick-0-open");
+    settle(&mut rt);
+    let row = |state: &Runtime<State>, suffix: &str| {
+        state.accessibility_tree().nodes.iter().any(|(_, node)| {
+            node.label().is_some_and(|label| {
+                label.starts_with("1. Silver Lining, Harbor Lights") && label.ends_with(suffix)
+            })
+        })
+    };
+    let sorted = |state: &Runtime<State>, value| {
+        state.accessibility_tree().nodes.iter().any(|(_, node)| {
+            node.label() == Some("Sort by Date added") && node.value() == Some(value)
+        })
+    };
+    assert!(row(&rt, "Current track, paused"));
+    assert!(sorted(&rt, "Sorted descending"));
+    press(&mut rt, "toggle");
+    settle(&mut rt);
+    assert!(row(&rt, "Current track, playing"));
+    press(&mut rt, "sort-added");
+    settle(&mut rt);
+    assert!(sorted(&rt, "Sorted ascending"));
+    assert!(!row(&rt, "Current track, playing"));
+}

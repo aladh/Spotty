@@ -196,7 +196,11 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
         .child(glyph(
             if playing { &PAUSE } else { &PLAY },
             19.,
-            Color::WHITE,
+            if enabled || s.player.pending {
+                Color::WHITE
+            } else {
+                gray()
+            },
         ))
         .group_focus_within(key.clone())
         .group_opacity(0., 1.);
@@ -234,10 +238,11 @@ fn entry(s: &State, t: &Track, current: bool, focused: bool) -> El {
         .focus_ring(1.5, -1., Color::WHITE)
         .a11y_selected(chosen)
         .label(format!(
-            "{}, {}, {}",
+            "{}, {}, {}{}",
             t.title,
             t.artist,
-            spoken_duration(t.duration)
+            spoken_duration(t.duration),
+            spoken_current(current, s.player.playing)
         ))
         .on_press(move |s: &mut State, tx: &mut Tx| {
             if valid(s) {

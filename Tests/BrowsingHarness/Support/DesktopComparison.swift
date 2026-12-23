@@ -102,6 +102,9 @@ final class DesktopComparison {
                 Self.stage("draining synthetic playback")
                 input.cancel()
                 await player.shutdownForTermination()
+                guard world.snapshot().mutationAttempts == 0 else {
+                    throw BrowsingFailure.checkpoint("comparison.unexpected-mutation")
+                }
                 try FileManager.default.removeItem(at: artwork)
                 Self.stage("complete")
                 exit(EXIT_SUCCESS)

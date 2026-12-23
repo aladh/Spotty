@@ -23,7 +23,10 @@ jobs:
       - name: Select Xcode and pinned desktop toolchains
         run: |
           sudo xcode-select -s /Applications/Xcode_27.app
-          python3 Scripts/check_native_environment.py
+          python3 Scripts/check_native_environment.py > "$RUNNER_TEMP/spotty-machine.txt"
+          git rev-parse HEAD >> "$RUNNER_TEMP/spotty-machine.txt"
+          sysctl hw.model hw.memsize hw.logicalcpu >> "$RUNNER_TEMP/spotty-machine.txt"
+          cat "$RUNNER_TEMP/spotty-machine.txt"
           ./Desktop/ci-toolchain.sh
       - name: Test Blood, the C interface and Rune interaction
         working-directory: Desktop
@@ -57,6 +60,7 @@ jobs:
           print("SPOTTY_SIZE", json.dumps(sizes, sort_keys=True))
           Path("dist/size.json").write_text(json.dumps(sizes, indent=2) + "\n")
           PYTHON
+          cp "$RUNNER_TEMP/spotty-machine.txt" dist/environment.txt
       - name: Compare synthetic Home scenes when WindowServer is available
         env:
           SPOTTY_PREBUILT_DESKTOP: "1"
@@ -73,6 +77,7 @@ jobs:
           name: desktop-measurements
           path: |
             dist/size.json
+            dist/environment.txt
             .build/scene-comparison/summary.json
             .build/scene-comparison/run.*/*-paused.json
             .build/scene-comparison/run.*/*-playing.json

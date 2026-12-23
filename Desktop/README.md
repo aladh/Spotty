@@ -122,11 +122,14 @@ tests. The standalone executable is a development tool. The app targets Apple Si
 On a Mac with a visible desktop and the [Demo signing identity](../docs/development/signing.md),
 run `./compare.sh`. Leave the window visible. This builds a separate sandboxed executable
 and runs the reference and new Home scenes in fresh processes with the same synthetic
-services. It records 10 seconds each of paused and simulated playback after warm-up.
+services. It records 10 seconds each of paused and simulated playback after warm-up,
+checking the visible 1220 × 672 content area and display scale at every sample.
 The summary and per-run samples are under `../.build/scene-comparison/`.
-The Desktop workflow saves the measured app sizes and available samples in
-`desktop-measurements`. It writes a comparison summary only when both processes
-complete with matching window sizes and display scales. The separate
+The Desktop workflow runs three pairs and saves the measured app sizes and
+available samples in `desktop-measurements`. Only use runs with both renderer
+entries in that run's `summary.json`. The top-level summary repeats the most
+recent pair and is only published after both processes complete with matching
+window sizes and display scales. The separate
 `desktop-scenes` artifact contains 1× images from the fixture executable.
 
 To isolate rendering, build the release demo above and run `python3 measure.py` on a visible

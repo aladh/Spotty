@@ -31,11 +31,15 @@ for row in raw.read_text().splitlines():
     if not row.startswith(f"SPOTTY_SAMPLE {renderer} "):
         continue
     _, _, phase, size, payload = row.split(" ", 4)
+    if phase not in ("paused", "playing") or phase in measurements:
+        raise SystemExit(f"Unexpected {renderer} phase: {phase}")
     samples = json.loads(payload)
     (root / f"{renderer}-{phase}.json").write_text(json.dumps(samples, indent=2))
+    if [s["checkpoint"] for s in samples] != [str(i) for i in range(21)]:
+        raise SystemExit("Incomplete synthetic playback sample")
     samples_seen = samples[-1]["playbackSampleCount"] - samples[0]["playbackSampleCount"]
     duration = samples[-1]["elapsedSeconds"] - samples[0]["elapsedSeconds"]
-    if len(samples) != 21 or samples_seen < 45 or duration < 9.5:
+    if samples_seen < 45 or duration < 9.5:
         raise SystemExit("Incomplete synthetic playback sample")
     measurements[phase] = {
         "window": size,
@@ -49,6 +53,8 @@ for row in raw.read_text().splitlines():
     }
 if set(measurements) != {"paused", "playing"}:
     raise SystemExit(f"No complete {renderer} measurements")
+if measurements["paused"]["window"] != measurements["playing"]["window"]:
+    raise SystemExit(f"Window changed during {renderer} comparison")
 print(renderer, json.dumps(measurements, sort_keys=True), flush=True)
 if renderer == "rune":
     if "swiftui" not in summaries:

@@ -47,7 +47,7 @@ class SceneComparison(unittest.TestCase):
 
     def test_summary_only_compares_complete_runs_at_the_same_scale(self):
         samples = json.dumps([
-            dict(playbackSampleCount=i * 3, elapsedSeconds=i / 2, residentBytes=(20 + i) * 2**20,
+            dict(checkpoint=str(i), playbackSampleCount=i * 3, elapsedSeconds=i / 2, residentBytes=(20 + i) * 2**20,
                  physicalFootprintBytes=20 * 2**20, cpuSeconds=i / 20, mainThreadCPUSeconds=i / 40)
             for i in range(21)
         ])
@@ -62,6 +62,13 @@ class SceneComparison(unittest.TestCase):
         self.assertTrue((self.root / "rune-playing.json").is_file())
         with self.assertRaises(SystemExit):
             self.compare("swiftui", lines("swiftui", 2).splitlines()[0])
+        with self.assertRaisesRegex(SystemExit, "Window changed"):
+            self.compare("swiftui", lines("swiftui", 2).replace("780@2", "677@2", 1))
+        with self.assertRaisesRegex(SystemExit, "Incomplete"):
+            self.compare("swiftui", lines("swiftui", 2).replace('"checkpoint": "1"', '"checkpoint": "2"'))
+        with self.assertRaisesRegex(SystemExit, "Unexpected"):
+            self.compare("swiftui", lines("swiftui", 2) * 2)
+        self.assertFalse(self.summary.exists())
         self.compare("swiftui", lines("swiftui", 2))
         with self.assertRaises(SystemExit):
             self.compare("rune", lines("rune", 1))

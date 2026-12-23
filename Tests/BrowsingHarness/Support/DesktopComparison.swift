@@ -14,6 +14,9 @@ final class DesktopComparison {
     let feedback: TransientFeedbackPresenter
     let player: PlaybackStore
     private static var instance: DesktopComparison?
+    // Leave room for the menu bar, Dock and whichever window frame is taller
+    // on the Mac runner. Measure the view, not the outer frame.
+    private static let target = NSSize(width: 1220, height: 672)
 
     private init(artwork: URL) throws {
         guard let resources = Bundle.main.resourceURL else { throw BrowsingFailure.invalidScenario }
@@ -92,10 +95,11 @@ final class DesktopComparison {
                 defer { input.cancel() }
                 Self.stage("waiting for a visible window and Home content")
                 let window = try await ready()
-                try await measure(renderer, window: window, playing: false)
+                let scale = window.backingScaleFactor
+                try await measure(renderer, window: window, scale: scale, playing: false)
                 guard player.canTogglePlayback else { throw BrowsingFailure.checkpoint("comparison.toggle") }
                 player.togglePlayback()
-                try await measure(renderer, window: window, playing: true)
+                try await measure(renderer, window: window, scale: scale, playing: true)
                 // This is a finite synthetic process. Finish the service drain
                 // directly. AppKit's terminateLater would run a nested event
                 // loop inside the very MainActor task needed for shutdown.
@@ -118,8 +122,9 @@ final class DesktopComparison {
 
     private func ready() async throws -> NSWindow {
         let app = NSApplication.shared
-        let target = NSSize(width: 1220, height: 780)
+        let target = Self.target
         var selected: NSWindow?
+        var stable = 0
         for _ in 0..<300 {
             // The harness runs from a terminal, without Launch Services bringing
             // the scene to the front. Present it before waiting on its .task.
@@ -134,24 +139,35 @@ final class DesktopComparison {
                 window.makeKeyAndOrderFront(nil)
             }
             if let window = selected, window.isVisible, window.occlusionState.contains(.visible),
-                player.isConnected, player.hasCurrentTrack, player.canTogglePlayback,
-                !player.catalog.homeLibrary.homeSections.isEmpty
+                let size = window.contentView?.bounds.size
             {
                 // Native title bars can reserve different amounts of space.
-                // Match the actual content rectangles for both renderers.
-                if let size = window.contentView?.bounds.size, size != target {
+                // Let both scenes finish any deferred toolbar or frame changes.
+                if size != target {
+                    stable = 0
                     var frame = window.frame
                     frame.size.width += target.width - size.width
+                    frame.origin.y -= target.height - size.height
                     frame.size.height += target.height - size.height
                     window.setFrame(frame, display: true)
-                    window.center()
+                } else {
+                    stable += 1
                 }
-                return window
+                if stable >= 3, player.isConnected, player.hasCurrentTrack, player.canTogglePlayback,
+                    !player.catalog.homeLibrary.homeSections.isEmpty
+                {
+                    Self.stage("content=\(size) scale=\(window.backingScaleFactor) frame=\(window.frame)")
+                    return window
+                }
+            } else {
+                stable = 0
             }
             try await ContinuousClock().sleep(for: .milliseconds(50))
         }
         let windows = app.windows.map {
-            "\($0.frame.size) visible=\($0.isVisible) shown=\($0.occlusionState.contains(.visible)) main=\($0.canBecomeMain)"
+            "frame=\($0.frame) content=\($0.contentView?.bounds.size ?? .zero) min=\($0.minSize) "
+                + "screen=\($0.screen?.visibleFrame ?? .zero) visible=\($0.isVisible) "
+                + "shown=\($0.occlusionState.contains(.visible)) main=\($0.canBecomeMain)"
         }
         Self.stage(
             "windows=\(windows) active=\(app.isActive) restored=\(world.snapshot().requests["account.has-grant"] != nil)"
@@ -162,7 +178,7 @@ final class DesktopComparison {
         throw BrowsingFailure.checkpoint("comparison.ready")
     }
 
-    private func measure(_ renderer: String, window: NSWindow, playing: Bool) async throws {
+    private func measure(_ renderer: String, window: NSWindow, scale: CGFloat, playing: Bool) async throws {
         Self.stage(playing ? "measuring playing" : "measuring paused")
         // Allow the change to settle, then report the deltas of monotonic CPU
         // counters and memory samples for ten seconds of the same scene.
@@ -176,17 +192,20 @@ final class DesktopComparison {
             guard player.isPlaying == playing, world.playback.snapshot().playing == playing,
                 window.isVisible, window.occlusionState.contains(.visible)
             else { throw BrowsingFailure.checkpoint("comparison.visibility-or-playback") }
+            guard window.contentView?.bounds.size == Self.target, window.backingScaleFactor == scale else {
+                throw BrowsingFailure.checkpoint("comparison.geometry")
+            }
             samples.append(
                 try BrowsingSample(
                     checkpoint: "\(index)", started: started, loadSeconds: 0, scroll: nil,
                     playbackSampleCount: world.playback.snapshot().positionSampleCount))
             next = next.advanced(by: .milliseconds(500))
         }
-        let size = window.contentView?.bounds.size ?? .zero
+        let size = Self.target
         let payload = try JSONEncoder().encode(samples)
         let message =
             "SPOTTY_SAMPLE \(renderer) \(playing ? "playing" : "paused") "
-            + "\(size.width)x\(size.height)@\(window.backingScaleFactor) \(String(decoding: payload, as: UTF8.self))\n"
+            + "\(size.width)x\(size.height)@\(scale) \(String(decoding: payload, as: UTF8.self))\n"
         FileHandle.standardOutput.write(Data(message.utf8))
     }
 }

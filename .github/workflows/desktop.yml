@@ -66,7 +66,10 @@ jobs:
           SPOTTY_PREBUILT_DESKTOP: "1"
         run: |
           if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
-            ./Desktop/compare.sh
+            for trial in 1 2 3; do
+              echo "Home scene pair $trial"
+              ./Desktop/compare.sh
+            done
           else
             echo "::notice::No Aqua login session. No macOS CPU or memory samples collected."
           fi
@@ -79,6 +82,7 @@ jobs:
             dist/size.json
             dist/environment.txt
             .build/scene-comparison/summary.json
+            .build/scene-comparison/run.*/summary.json
             .build/scene-comparison/run.*/*-paused.json
             .build/scene-comparison/run.*/*-playing.json
           include-hidden-files: true

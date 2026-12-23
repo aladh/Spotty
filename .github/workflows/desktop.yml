@@ -61,13 +61,13 @@ jobs:
           Path("dist/size.json").write_text(json.dumps(sizes, indent=2) + "\n")
           PYTHON
           cp "$RUNNER_TEMP/spotty-machine.txt" dist/environment.txt
-      - name: Compare synthetic Home scenes when WindowServer is available
+      - name: Compare Home and playlist scenes when WindowServer is available
         env:
           SPOTTY_PREBUILT_DESKTOP: "1"
         run: |
           if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
             for trial in 1 2 3; do
-              echo "Home scene pair $trial"
+              echo "Home and playlist pair $trial"
               ./Desktop/compare.sh
             done
           else

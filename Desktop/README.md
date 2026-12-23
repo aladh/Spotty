@@ -121,9 +121,12 @@ tests. The standalone executable is a development tool. The app targets Apple Si
 
 On a Mac with a visible desktop and the [Demo signing identity](../docs/development/signing.md),
 run `./compare.sh`. Leave the window visible. This builds a separate sandboxed executable
-and runs the reference and new Home scenes in fresh processes with the same synthetic
-services. It records 10 seconds each of paused and simulated playback after warm-up,
-checking the visible 1220 × 672 content area and display scale at every sample.
+and runs both scenes in fresh processes with the same synthetic services. It samples
+Home while paused, invokes Play/Pause from the app menu and samples Home while playing.
+It then opens the same 1,000-song playlist, samples it while playing, invokes Play/Pause
+again and samples the paused table. Each phase lasts 10 seconds after warm-up. The
+harness checks the visible 1220 × 672 content area, display scale, playlist load state
+and simulated playback at every sample. Both playlist phases include retained Home data.
 The summary and per-run samples are under `../.build/scene-comparison/`.
 The Desktop workflow runs three pairs and saves the measured app sizes and
 available samples in `desktop-measurements`. Only use runs with both renderer

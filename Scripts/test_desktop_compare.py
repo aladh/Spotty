@@ -54,14 +54,14 @@ class SceneComparison(unittest.TestCase):
 
         def lines(renderer, scale):
             return "".join(f"SPOTTY_SAMPLE {renderer} {phase} 1220x780@{scale} {samples}\n"
-                           for phase in ("paused", "playing"))
+                           for phase in ("paused", "playing", "playlist-playing", "playlist-paused"))
 
         with self.assertRaisesRegex(SystemExit, "Missing SwiftUI reference"):
             self.compare("rune", lines("rune", 2))
         self.assertFalse(self.summary.exists())
         self.assertTrue((self.root / "rune-playing.json").is_file())
         with self.assertRaises(SystemExit):
-            self.compare("swiftui", lines("swiftui", 2).splitlines()[0])
+            self.compare("swiftui", "\n".join(lines("swiftui", 2).splitlines()[:2]))
         with self.assertRaisesRegex(SystemExit, "Window changed"):
             self.compare("swiftui", lines("swiftui", 2).replace("780@2", "677@2", 1))
         with self.assertRaisesRegex(SystemExit, "Incomplete"):
@@ -76,6 +76,7 @@ class SceneComparison(unittest.TestCase):
         self.compare("rune", lines("rune", 2))
         data = json.loads(self.summary.read_text())
         self.assertEqual(data["swiftui"], data["rune"])
+        self.assertEqual(data["rune"]["playlist-playing"]["rss_mib"], 30.0)
         self.assertEqual(data["rune"]["paused"]["rss_mib"], 30.0)
         self.assertEqual(data["rune"]["playing"]["cpu_percent_one_core"], 10.0)
         self.assertEqual(data["rune"]["playing"]["main_thread_cpu_percent"], 5.0)

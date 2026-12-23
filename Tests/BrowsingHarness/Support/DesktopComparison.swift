@@ -11,6 +11,8 @@ import SwiftUI
 final class DesktopComparison {
     private let world: BrowsingWorld
     private let artwork: URL
+    private let navigation = CatalogNavigation()
+    private static let playlist = "spotify:playlist:synthetic0"
     let feedback: TransientFeedbackPresenter
     let player: PlaybackStore
     private static var instance: DesktopComparison?
@@ -74,7 +76,9 @@ final class DesktopComparison {
         }
 
         var body: some Scene {
-            SpottyScene(player: comparison.player, feedback: comparison.feedback, appDelegate: delegate)
+            SpottyScene(
+                player: comparison.player, feedback: comparison.feedback, appDelegate: delegate,
+                navigation: comparison.navigation)
         }
     }
 
@@ -96,10 +100,13 @@ final class DesktopComparison {
                 Self.stage("waiting for a visible window and Home content")
                 let window = try await ready()
                 let scale = window.backingScaleFactor
-                try await measure(renderer, window: window, scale: scale, playing: false)
-                guard player.canTogglePlayback else { throw BrowsingFailure.checkpoint("comparison.toggle") }
-                player.togglePlayback()
-                try await measure(renderer, window: window, scale: scale, playing: true)
+                try await measure(renderer, window: window, scale: scale, phase: .paused)
+                try togglePlayback()
+                try await measure(renderer, window: window, scale: scale, phase: .playing)
+                try await openPlaylist(renderer, window: window)
+                try await measure(renderer, window: window, scale: scale, phase: .playlistPlaying)
+                try togglePlayback()
+                try await measure(renderer, window: window, scale: scale, phase: .playlistPaused)
                 // This is a finite synthetic process. Finish the service drain
                 // directly. AppKit's terminateLater would run a nested event
                 // loop inside the very MainActor task needed for shutdown.
@@ -178,8 +185,72 @@ final class DesktopComparison {
         throw BrowsingFailure.checkpoint("comparison.ready")
     }
 
-    private func measure(_ renderer: String, window: NSWindow, scale: CGFloat, playing: Bool) async throws {
-        Self.stage(playing ? "measuring playing" : "measuring paused")
+    private func togglePlayback() throws {
+        Self.stage("invoking the synthetic application's Playback menu")
+        let main = NSApplication.shared.mainMenu
+        main?.update()
+        guard player.canTogglePlayback, let menu = main?.item(withTitle: "Playback")?.submenu else {
+            throw BrowsingFailure.checkpoint("comparison.playback-menu")
+        }
+        menu.delegate?.menuNeedsUpdate?(menu)
+        menu.update()
+        guard let index = menu.items.firstIndex(where: { $0.title == "Play/Pause" && $0.isEnabled }) else {
+            throw BrowsingFailure.checkpoint("comparison.toggle")
+        }
+        menu.performActionForItem(at: index)
+    }
+
+    private var playlistLoaded: Bool {
+        let store = player.catalog.playlistStore
+        return store.loadedURI == Self.playlist && store.error == nil && store.tracks.count == world.scenario.trackCount
+    }
+
+    private func openPlaylist(_ renderer: String, window: NSWindow) async throws {
+        Self.stage("opening the fixture playlist")
+        let rows = player.catalog.homeLibrary.playlistLibrary
+        guard let index = rows.firstIndex(where: { $0.playlist?.uri == Self.playlist }),
+            let playlist = rows[index].playlist
+        else { throw BrowsingFailure.checkpoint("comparison.library") }
+        if renderer == "swiftui" {
+            player.catalog.playlistStore.prepare(playlist)
+            navigation.select(playlist)
+        } else {
+            // Deliver a click only to our own sandboxed Rune window. The point is
+            // on the row title after the toolbar, library heading and folder rows.
+            guard let content = window.contentView else { throw BrowsingFailure.checkpoint("comparison.content") }
+            let top = 56 + 54 + CGFloat(index) * 64 + 32
+            let point = content.convert(
+                NSPoint(x: 126, y: content.isFlipped ? top : content.bounds.height - top), to: nil)
+            let timestamp = ProcessInfo.processInfo.systemUptime
+            for (number, type) in [NSEvent.EventType.leftMouseDown, .leftMouseUp].enumerated() {
+                guard
+                    let event = NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: timestamp + 0.01 * Double(number),
+                        windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 1,
+                        pressure: number == 0 ? 1 : 0)
+                else { throw BrowsingFailure.checkpoint("comparison.event") }
+                window.sendEvent(event)
+            }
+        }
+        for _ in 0..<120 {
+            if playlistLoaded { return }
+            try await ContinuousClock().sleep(for: .milliseconds(50))
+        }
+        Self.stage("playlist rows=\(player.catalog.playlistStore.tracks.count)")
+        throw BrowsingFailure.checkpoint("comparison.playlist")
+    }
+
+    private enum Phase: String {
+        case paused, playing
+        case playlistPlaying = "playlist-playing"
+        case playlistPaused = "playlist-paused"
+
+        var playing: Bool { self == .playing || self == .playlistPlaying }
+        var playlist: Bool { self == .playlistPlaying || self == .playlistPaused }
+    }
+
+    private func measure(_ renderer: String, window: NSWindow, scale: CGFloat, phase: Phase) async throws {
+        Self.stage("measuring \(phase.rawValue)")
         // Allow the change to settle, then report the deltas of monotonic CPU
         // counters and memory samples for ten seconds of the same scene.
         try await ContinuousClock().sleep(for: .seconds(3))
@@ -189,7 +260,8 @@ final class DesktopComparison {
         var samples = [BrowsingSample]()
         for index in 0...20 {
             try await clock.sleep(until: next)
-            guard player.isPlaying == playing, world.playback.snapshot().playing == playing,
+            guard player.isPlaying == phase.playing, world.playback.snapshot().playing == phase.playing,
+                playlistLoaded == phase.playlist,
                 window.isVisible, window.occlusionState.contains(.visible)
             else { throw BrowsingFailure.checkpoint("comparison.visibility-or-playback") }
             guard window.contentView?.bounds.size == Self.target, window.backingScaleFactor == scale else {
@@ -204,7 +276,7 @@ final class DesktopComparison {
         let size = Self.target
         let payload = try JSONEncoder().encode(samples)
         let message =
-            "SPOTTY_SAMPLE \(renderer) \(playing ? "playing" : "paused") "
+            "SPOTTY_SAMPLE \(renderer) \(phase.rawValue) "
             + "\(size.width)x\(size.height)@\(scale) \(String(decoding: payload, as: UTF8.self))\n"
         FileHandle.standardOutput.write(Data(message.utf8))
     }

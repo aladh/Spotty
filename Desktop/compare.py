@@ -27,11 +27,12 @@ if completed.returncode:
 output = root / "summary.json"
 summaries = json.loads(output.read_text()) if output.is_file() else {}
 measurements = {}
+phases = {"paused", "playing", "playlist-playing", "playlist-paused"}
 for row in raw.read_text().splitlines():
     if not row.startswith(f"SPOTTY_SAMPLE {renderer} "):
         continue
     _, _, phase, size, payload = row.split(" ", 4)
-    if phase not in ("paused", "playing") or phase in measurements:
+    if phase not in phases or phase in measurements:
         raise SystemExit(f"Unexpected {renderer} phase: {phase}")
     samples = json.loads(payload)
     (root / f"{renderer}-{phase}.json").write_text(json.dumps(samples, indent=2))
@@ -51,9 +52,9 @@ for row in raw.read_text().splitlines():
         "main_thread_cpu_percent": round((samples[-1]["mainThreadCPUSeconds"] - samples[0]["mainThreadCPUSeconds"]) * 100 / duration, 2),
         "cpu_percent_one_core": round((samples[-1]["cpuSeconds"] - samples[0]["cpuSeconds"]) * 100 / duration, 2),
     }
-if set(measurements) != {"paused", "playing"}:
+if set(measurements) != phases:
     raise SystemExit(f"No complete {renderer} measurements")
-if measurements["paused"]["window"] != measurements["playing"]["window"]:
+if len({m["window"] for m in measurements.values()}) != 1:
     raise SystemExit(f"Window changed during {renderer} comparison")
 print(renderer, json.dumps(measurements, sort_keys=True), flush=True)
 if renderer == "rune":

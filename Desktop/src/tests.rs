@@ -147,3 +147,46 @@ fn a_rejected_read_shows_a_retry_instead_of_waiting_for_a_publication() {
     let status = &state.albums[&item.uri].status;
     assert!(status.error.is_some() && !status.loading);
 }
+
+fn catalog_session(account: u64, revision: u64, catalog: bool) -> Message {
+    Message {
+        account,
+        event: Event::Session(Session {
+            revision,
+            catalog,
+            ..Default::default()
+        }),
+    }
+}
+
+#[test]
+fn a_launch_link_survives_first_restore_and_ignores_unsupported_links() {
+    let mut s = crate::state::State::new(None);
+    s.open_link("https://open.spotify.com/intl-de/album/aB3?si=shared");
+    s.receive(catalog_session(1, 0, false));
+    s.open_link("https://open.spotify.com.invalid/artist/wrong");
+    s.open_link("spotify:track:wrong");
+    s.receive(catalog_session(1, 1, true));
+    assert_eq!(s.window.page.uri, "spotify:album:aB3");
+    assert_eq!(s.window.back, ["home"]);
+    assert_eq!(s.request, 1);
+    s.open_link("spotify:playlist:Ab5");
+    assert_eq!(s.window.page.uri, "spotify:playlist:Ab5");
+    assert_eq!(s.request, 2);
+}
+
+#[test]
+fn a_link_received_during_recovery_belongs_only_to_that_account() {
+    let mut s = crate::state::State::new(None);
+    s.receive(catalog_session(1, 1, true));
+    s.receive(catalog_session(1, 2, false));
+    s.open_link("spotify:playlist:one");
+    s.receive(catalog_session(1, 3, true));
+    assert_eq!(s.window.page.uri, "spotify:playlist:one");
+    s.receive(catalog_session(1, 4, false));
+    s.open_link("spotify:playlist:two");
+    s.receive(catalog_session(2, 5, false));
+    s.receive(catalog_session(2, 6, true));
+    assert_eq!(s.window.page.uri, "home");
+    assert!(s.window.back.is_empty());
+}

@@ -150,17 +150,6 @@ fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     s.poll(now, tx)
 }
 
-fn open(s: &mut State, link: &str, _: &mut Tx) {
-    if link.len() > 4096 {
-        return;
-    }
-    if s.session.catalog {
-        s.navigate("link", link);
-    } else {
-        s.pending_url = Some(link.to_owned());
-    }
-}
-
 pub fn app(mut spec: AppSpec<State>) -> App<State> {
     spec.min_size = Some((960., 640.));
     spec.poll = Some(poll);
@@ -168,7 +157,7 @@ pub fn app(mut spec: AppSpec<State>) -> App<State> {
     let mut app = App::new(spec)
         .color_scheme(rune::ColorScheme::Dark)
         .titlebar(rune::Titlebar::new(ui::TOOLBAR))
-        .on_open_url(open);
+        .on_open_url(|s, link, _| s.open_link(link));
     for item in Menu::default().items() {
         app = app.menu_item(item);
     }

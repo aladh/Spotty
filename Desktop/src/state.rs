@@ -76,7 +76,7 @@ pub struct State {
     pub restore_scroll: bool,
     pub about: bool,
     pub error: Option<&'static str>,
-    pub pending_url: Option<String>,
+    pending_uri: Option<String>,
     pub prepared: bool,
     pub menu: crate::shell::Menu,
     pub last_panel: String,
@@ -181,8 +181,10 @@ impl State {
         replacement.sidebar = self.sidebar;
         replacement.inspector = self.inspector;
         replacement.prepared = self.prepared;
-        if !self.session.catalog {
-            replacement.pending_url = self.pending_url.take();
+        // Only a launch URL may precede the first account publication.
+        // Recovery and sign-out can both make the catalog unavailable.
+        if self.account == 0 {
+            replacement.pending_uri = self.pending_uri.take();
         }
         #[cfg(feature = "demo")]
         {
@@ -216,8 +218,8 @@ impl State {
                     self.albums.clear();
                     self.album_loads.clear();
                     let previous = self.request;
-                    if let Some(url) = self.pending_url.take() {
-                        self.navigate("link", &url);
+                    if let Some(uri) = self.pending_uri.take() {
+                        self.navigate("open", &uri);
                     }
                     if previous == self.request {
                         self.load(false);
@@ -291,6 +293,20 @@ impl State {
                 self.albums.insert(album.uri.clone(), *album);
             }
             _ => {}
+        }
+    }
+
+    pub fn open_link(&mut self, link: &str) {
+        // Let Blood resolve the link before changing navigation or replacing
+        // a pending destination. Never retain query strings or fragments.
+        let mut target = Window::default();
+        if !target.step("link", link) || target.page.uri == "home" {
+            return;
+        }
+        if self.session.catalog {
+            self.navigate("open", &target.page.uri);
+        } else {
+            self.pending_uri = Some(target.page.uri);
         }
     }
 
